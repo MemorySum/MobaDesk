@@ -1,31 +1,21 @@
-using System.Numerics;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using MobaDesk.Ui;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using MobaDesk.Models;
 using MobaDesk.Services;
+using MobaDesk.Ui;
 
 namespace MobaDesk.Dialogs;
 
-public sealed partial class SettingsDialog : ContentDialog
+public sealed partial class SettingsDialog : DialogWindow
 {
     public const int AboutCategory = 4;
 
     private readonly AppSettings _original;
-    private FrameworkElement[] _panels = Array.Empty<FrameworkElement>();
-    private FrameworkElement? _dialogCard;
+    private Control[] _panels = Array.Empty<Control>();
     private bool _initializing = true;
     private bool _committed;
 
-    // Title-bar dragging.
-    private bool _dragging;
-    private Windows.Foundation.Point _dragStart;
-    private Vector3 _dragBase;
-    private double _cardLeft;
-    private double _cardTop;
-
-    public AppSettings? Result { get; private set; }
+    public new AppSettings? Result { get; private set; }
 
     /// <summary>Set when the user asked to download and install an available update.</summary>
     public UpdateCheckResult? PendingUpdate { get; private set; }
@@ -40,7 +30,7 @@ public sealed partial class SettingsDialog : ContentDialog
         PrimaryButtonText = Localization.T("Common.Save");
         CloseButtonText = Localization.T("Common.Cancel");
         DefaultButton = ContentDialogButton.Primary;
-        TitleText.Text = Localization.T("Settings.Title");
+        Title = Localization.T("Settings.Title");
 
         FontSizeBox.Value = current.TerminalFontSize;
         ScrollbackBox.Value = current.ScrollbackLines;
@@ -71,21 +61,15 @@ public sealed partial class SettingsDialog : ContentDialog
         LanguageCombo.SelectedIndex = Localization.IsEnglish ? 1 : 0;
 
         _initializing = false;
-        RequestedTheme = ThemeService.ToElementTheme(current.Theme);
+        RequestedThemeVariant = ThemeService.ToThemeVariant(current.Theme);
 
-        _panels = new FrameworkElement[]
+        _panels = new Control[]
         {
             AppearancePanel, TerminalPanel, ConnectionsPanel, GeneralPanel, AboutPanel
         };
         CategoryList.SelectedIndex = Math.Clamp(initialCategory, 0, _panels.Length - 1);
         CategoryList.SelectionChanged += (_, _) => ShowCategory();
         ShowCategory();
-
-        // The whole header band of the card behaves like a window title bar.
-        AddHandler(PointerPressedEvent, new PointerEventHandler(OnDialogPointerPressed), true);
-        AddHandler(PointerMovedEvent, new PointerEventHandler(OnDialogPointerMoved), true);
-        AddHandler(PointerReleasedEvent, new PointerEventHandler(OnDialogPointerReleased), true);
-        AddHandler(PointerCaptureLostEvent, new PointerEventHandler(OnDialogPointerCaptureLost), true);
 
         ThemeCombo.SelectionChanged += (_, _) => PreviewChanges();
         MaterialCombo.SelectionChanged += (_, _) => PreviewChanges();
@@ -95,11 +79,7 @@ public sealed partial class SettingsDialog : ContentDialog
         PrimaryButtonClick += OnSaveClick;
         Opened += (_, _) =>
         {
-            if (Content is DependencyObject content)
-            {
-                Loc.Register(content);
-            }
-
+            Loc.Register(this);
             UpdateTexts();
         };
         Closed += (_, _) =>
@@ -114,146 +94,24 @@ public sealed partial class SettingsDialog : ContentDialog
         Localization.LanguageChanged += OnLanguageChanged;
     }
 
-    protected override void OnApplyTemplate()
-    {
-        base.OnApplyTemplate();
-        _dialogCard = GetTemplateChild("BackgroundElement") as FrameworkElement;
-
-        // The WinUI dialog template leaves the card square; match the main window's rounded frame.
-        if (_dialogCard is Border card && card.CornerRadius.TopLeft == 0)
-        {
-            card.CornerRadius = new CornerRadius(8);
-        }
-    }
-
     private void OnLanguageChanged(object? sender, EventArgs e) => UpdateTexts();
-
-    private void OnDialogPointerPressed(object sender, PointerRoutedEventArgs e)
-    {
-        if (_dialogCard == null || _dragging)
-        {
-            return;
-        }
-
-        var cardPoint = e.GetCurrentPoint(_dialogCard);
-        if (!cardPoint.Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-
-        if (cardPoint.Position.X < 0 || cardPoint.Position.X > _dialogCard.ActualWidth ||
-            cardPoint.Position.Y < 0 || cardPoint.Position.Y > HeaderBottom())
-        {
-            return;
-        }
-
-        var point = e.GetCurrentPoint(this);
-        _dragBase = _dialogCard.Translation;
-        var origin = _dialogCard.TransformToVisual(this)
-            .TransformPoint(new Windows.Foundation.Point(0, 0));
-        _cardLeft = origin.X - _dragBase.X;
-        _cardTop = origin.Y - _dragBase.Y;
-        _dragStart = point.Position;
-        _dragging = true;
-
-        CapturePointer(e.Pointer);
-        e.Handled = true;
-    }
-
-    private void OnDialogPointerMoved(object sender, PointerRoutedEventArgs e)
-    {
-        if (!_dragging || _dialogCard == null)
-        {
-            return;
-        }
-
-        var point = e.GetCurrentPoint(this);
-        if (!point.Properties.IsLeftButtonPressed)
-        {
-            EndDrag();
-            return;
-        }
-
-        var minX = -_cardLeft;
-        var maxX = Math.Max(minX, ActualWidth - _cardLeft - _dialogCard.ActualWidth);
-        var minY = -_cardTop;
-        var maxY = Math.Max(minY, ActualHeight - _cardTop - _dialogCard.ActualHeight);
-
-        var x = Math.Clamp(_dragBase.X + point.Position.X - _dragStart.X, minX, maxX);
-        var y = Math.Clamp(_dragBase.Y + point.Position.Y - _dragStart.Y, minY, maxY);
-        _dialogCard.Translation = new Vector3((float)x, (float)y, 0);
-        e.Handled = true;
-    }
-
-    private void OnDialogPointerReleased(object sender, PointerRoutedEventArgs e) => EndDrag();
-
-    private void OnDialogPointerCaptureLost(object sender, PointerRoutedEventArgs e) =>
-        _dragging = false;
-
-    /// <summary>Bottom edge (card-relative) of the draggable title band.</summary>
-    private double HeaderBottom()
-    {
-        if (Content is FrameworkElement content && _dialogCard != null)
-        {
-            return content.TransformToVisual(_dialogCard)
-                .TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
-        }
-
-        return 48;
-    }
-
-    private void EndDrag()
-    {
-        if (!_dragging)
-        {
-            return;
-        }
-
-        _dragging = false;
-        ReleasePointerCaptures();
-    }
 
     private void ShowCategory()
     {
         var selected = Math.Clamp(CategoryList.SelectedIndex, 0, _panels.Length - 1);
         for (var i = 0; i < _panels.Length; i++)
         {
-            _panels[i].Visibility = i == selected ? Visibility.Visible : Visibility.Collapsed;
+            _panels[i].IsVisible = i == selected;
         }
     }
 
     private void UpdateTexts()
     {
-        TitleText.Text = Localization.T("Settings.Title");
+        Title = Localization.T("Settings.Title");
         PrimaryButtonText = Localization.T("Common.Save");
         CloseButtonText = Localization.T("Common.Cancel");
 
-        Loc.ApplyTree(DragHeader);
-        Loc.ApplyTree(Content as DependencyObject);
-        foreach (var item in CategoryList.Items)
-        {
-            Loc.ApplyTree(item as DependencyObject);
-        }
-
-        foreach (var item in ThemeCombo.Items)
-        {
-            Loc.ApplyTree(item as DependencyObject);
-        }
-
-        foreach (var item in MaterialCombo.Items)
-        {
-            Loc.ApplyTree(item as DependencyObject);
-        }
-
-        foreach (var item in InterfaceModeCombo.Items)
-        {
-            Loc.ApplyTree(item as DependencyObject);
-        }
-
-        foreach (var item in LanguageCombo.Items)
-        {
-            Loc.ApplyTree(item as DependencyObject);
-        }
+        Loc.ApplyTree(this);
 
         MaterialInfoBar.Message = Localization.T("Settings.MaterialFallback");
     }
@@ -266,10 +124,11 @@ public sealed partial class SettingsDialog : ContentDialog
         }
 
         var theme = SelectedTheme();
-        RequestedTheme = ThemeService.ToElementTheme(theme);
+        RequestedThemeVariant = ThemeService.ToThemeVariant(theme);
         App.Shell?.ApplyTheme(theme);
         var supported = App.Shell?.ApplyMaterial(SelectedMaterial()) ?? true;
         App.Shell?.ApplyInterfaceMode(SelectedInterfaceMode());
+        RefreshMaterial();
 
         MaterialInfoBar.IsOpen = !supported;
         MaterialInfoBar.Message = Localization.T("Settings.MaterialFallback");
@@ -278,7 +137,7 @@ public sealed partial class SettingsDialog : ContentDialog
         UpdateTexts();
     }
 
-    private void OnSaveClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    private void OnSaveClick(object? sender, ContentDialogButtonClickEventArgs args)
     {
         Result = BuildResult();
         _committed = true;
@@ -300,10 +159,10 @@ public sealed partial class SettingsDialog : ContentDialog
         LastUpdateCheckUtc = _original.LastUpdateCheckUtc
     };
 
-    private async void OnCheckUpdateClick(object sender, RoutedEventArgs e)
+    private async void OnCheckUpdateClick(object? sender, RoutedEventArgs e)
     {
         _availableUpdate = null;
-        InstallUpdateButton.Visibility = Visibility.Collapsed;
+        InstallUpdateButton.IsVisible = false;
         CheckUpdateButton.IsEnabled = false;
         UpdateStatusText.Text = Localization.T("Update.Checking");
 
@@ -314,7 +173,7 @@ public sealed partial class SettingsDialog : ContentDialog
             {
                 _availableUpdate = result;
                 UpdateStatusText.Text = Localization.T("Update.Available", result.Manifest.Version);
-                InstallUpdateButton.Visibility = Visibility.Visible;
+                InstallUpdateButton.IsVisible = true;
             }
             else
             {
@@ -331,7 +190,7 @@ public sealed partial class SettingsDialog : ContentDialog
         }
     }
 
-    private void OnInstallUpdateClick(object sender, RoutedEventArgs e)
+    private void OnInstallUpdateClick(object? sender, RoutedEventArgs e)
     {
         if (_availableUpdate == null)
         {
@@ -341,7 +200,7 @@ public sealed partial class SettingsDialog : ContentDialog
         PendingUpdate = _availableUpdate;
         Result = BuildResult();
         _committed = true;
-        Hide();
+        Close();
     }
 
     private void Revert()
@@ -364,6 +223,6 @@ public sealed partial class SettingsDialog : ContentDialog
     private string SelectedLanguage() =>
         (LanguageCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? Localization.Chinese;
 
-    private static int ToInt(double value, int fallback) =>
-        double.IsNaN(value) ? fallback : (int)Math.Clamp(value, int.MinValue, int.MaxValue);
+    private static int ToInt(decimal? value, int fallback) =>
+        value is null ? fallback : (int)Math.Clamp(value.Value, int.MinValue, int.MaxValue);
 }

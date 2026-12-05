@@ -1,8 +1,11 @@
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
 using System.Runtime.CompilerServices;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
 
 namespace MobaDesk.Services;
 
@@ -15,26 +18,26 @@ public static class UiModeService
     public const string Elegant = "Elegant";
     public const string Simple = "Simple";
 
-    /// <summary>Tracks the storyboard currently running per element so rapid toggles don't overlap.</summary>
-    private static readonly ConditionalWeakTable<FrameworkElement, Storyboard> RunningStoryboards = new();
+    /// <summary>Generation counter per element so rapid toggles don't apply stale completions.</summary>
+    private static readonly ConditionalWeakTable<Animatable, Generation> Running = new();
+
+    private sealed class Generation
+    {
+        public int Value;
+    }
 
     public static bool IsElegant(string? mode) =>
         !string.Equals(mode, Simple, StringComparison.OrdinalIgnoreCase);
 
-    public static void ConfigureList(ListView list, string mode)
+    public static void ConfigureList(ItemsControl list, string mode)
     {
-        list.ItemContainerTransitions.Clear();
-        if (IsElegant(mode))
-        {
-            list.ItemContainerTransitions.Add(new RepositionThemeTransition());
-        }
+        // Avalonia has no item container transitions; the reposition animation is a no-op here.
     }
 
     /// <summary>Fades and lifts an element into view. Instant in simple mode.</summary>
-    public static void PlayEntrance(FrameworkElement element, string mode, double offset = 10,
-        int durationMs = 260)
+    public static void PlayEntrance(Control element, string mode, double offset = 10, int durationMs = 260)
     {
-        if (!IsElegant(mode) || !element.IsLoaded)
+        if (!IsElegant(mode) || !element.IsAttachedToVisualTree())
         {
             element.Opacity = 1;
             ResetTranslate(element);
@@ -42,144 +45,178 @@ public static class UiModeService
         }
 
         var transform = EnsureTransform(element);
-        transform.TranslateY = offset;
+        transform.Y = offset;
         element.Opacity = 0;
 
-        var duration = new Duration(TimeSpan.FromMilliseconds(durationMs));
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var ease = new CubicEaseOut();
+        var duration = TimeSpan.FromMilliseconds(durationMs);
 
-        var fade = new DoubleAnimation
-        {
-            From = 0,
-            To = 1,
-            Duration = duration,
-            EasingFunction = ease
-        };
-        Storyboard.SetTarget(fade, element);
-        Storyboard.SetTargetProperty(fade, "Opacity");
-
-        var slide = new DoubleAnimation
-        {
-            From = offset,
-            To = 0,
-            Duration = duration,
-            EasingFunction = ease
-        };
-        Storyboard.SetTarget(slide, transform);
-        Storyboard.SetTargetProperty(slide, "TranslateY");
-
-        var storyboard = new Storyboard();
-        storyboard.Children.Add(fade);
-        storyboard.Children.Add(slide);
-        BeginTracked(element, storyboard);
+        RunTracked(element, Fade(element, 0, 1, duration, ease));
+        // TransformAnimator needs the Visual as the animation subject; it finds the transform on it.
+        RunTracked(element, Move(transform, TranslateTransform.YProperty, offset, 0, duration, ease));
     }
 
     /// <summary>Shows or hides the sidebar with a short fade/slide in elegant mode.</summary>
-    public static void SetSidebarVisible(FrameworkElement sidebar, ColumnDefinition column,
-        bool visible, string mode)
+    public static void SetSidebarVisible(Control sidebar, ColumnDefinition column,
+        bool visible, string mode, double width = 296)
     {
         if (!IsElegant(mode))
         {
-            sidebar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            column.Width = visible ? new GridLength(296) : new GridLength(0);
+            sidebar.IsVisible = visible;
+            column.Width = visible ? new GridLength(width) : new GridLength(0);
             sidebar.Opacity = 1;
             ResetTranslate(sidebar);
             return;
         }
 
         var transform = EnsureTransform(sidebar);
+        var ease = new CubicEaseOut();
 
         if (visible)
         {
-            sidebar.Visibility = Visibility.Visible;
-            column.Width = new GridLength(296);
+            sidebar.IsVisible = true;
+            column.Width = new GridLength(width);
             sidebar.Opacity = 0;
-            transform.TranslateX = -28;
-            AnimateSidebar(sidebar, transform, 1, 0, 220);
+            transform.X = -28;
+            RunTracked(sidebar, Fade(sidebar, 0, 1, TimeSpan.FromMilliseconds(220), ease));
+            RunTracked(sidebar, Move(transform, TranslateTransform.XProperty, -28, 0, TimeSpan.FromMilliseconds(220), ease));
         }
         else
         {
-            AnimateSidebar(sidebar, transform, 0, -28, 180, () =>
-            {
-                sidebar.Visibility = Visibility.Collapsed;
-                column.Width = new GridLength(0);
-                sidebar.Opacity = 1;
-                transform.TranslateX = 0;
-            });
+            var fade = Fade(sidebar, sidebar.Opacity, 0, TimeSpan.FromMilliseconds(180), ease);
+            var slide = Move(transform, TranslateTransform.XProperty, transform.X, -28, TimeSpan.FromMilliseconds(180), ease);
+            var generation = NextGeneration(sidebar);
+
+            _ = HideWhenDone(sidebar, column, transform, generation, fade, slide, width);
         }
     }
 
-    private static void AnimateSidebar(FrameworkElement sidebar, CompositeTransform transform,
-        double opacity, double offsetX, int durationMs, Action? completed = null)
+    private static async Task HideWhenDone(Control sidebar, ColumnDefinition column,
+        TranslateTransform transform, int generation, Animation fade, Animation slide, double width)
     {
-        var duration = new Duration(TimeSpan.FromMilliseconds(durationMs));
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-
-        var fade = new DoubleAnimation
+        await Task.WhenAll(fade.RunAsync(sidebar), slide.RunAsync(sidebar));
+        if (GenerationOf(sidebar) != generation)
         {
-            To = opacity,
-            Duration = duration,
-            EasingFunction = ease
-        };
-        Storyboard.SetTarget(fade, sidebar);
-        Storyboard.SetTargetProperty(fade, "Opacity");
-
-        var slide = new DoubleAnimation
-        {
-            To = offsetX,
-            Duration = duration,
-            EasingFunction = ease
-        };
-        Storyboard.SetTarget(slide, transform);
-        Storyboard.SetTargetProperty(slide, "TranslateX");
-
-        var storyboard = new Storyboard();
-        storyboard.Children.Add(fade);
-        storyboard.Children.Add(slide);
-        BeginTracked(sidebar, storyboard, completed);
-    }
-
-    private static void BeginTracked(FrameworkElement owner, Storyboard storyboard, Action? completed = null)
-    {
-        if (RunningStoryboards.TryGetValue(owner, out var previous))
-        {
-            previous.Stop();
-            RunningStoryboards.Remove(owner);
+            return;
         }
 
-        RunningStoryboards.Add(owner, storyboard);
-        storyboard.Completed += (_, _) =>
+        sidebar.IsVisible = false;
+        column.Width = new GridLength(0);
+        sidebar.Opacity = 1;
+        transform.X = 0;
+    }
+
+    private static Animation Fade(Visual target, double from, double to, TimeSpan duration, Easing ease) =>
+        new()
         {
-            if (RunningStoryboards.TryGetValue(owner, out var current) &&
-                ReferenceEquals(current, storyboard))
+            Duration = duration,
+            Easing = ease,
+            FillMode = FillMode.Forward,
+            Children =
             {
-                RunningStoryboards.Remove(owner);
+                new KeyFrame
+                {
+                    Cue = new Cue(0d),
+                    Setters = { new Setter(Visual.OpacityProperty, from) }
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1d),
+                    Setters = { new Setter(Visual.OpacityProperty, to) }
+                }
             }
-
-            completed?.Invoke();
         };
 
-        storyboard.Begin();
-    }
-
-    private static CompositeTransform EnsureTransform(FrameworkElement element)
-    {
-        if (element.RenderTransform is CompositeTransform transform)
+    private static Animation Move(TranslateTransform target, StyledProperty<double> property,
+        double from, double to, TimeSpan duration, Easing ease) =>
+        new()
         {
-            return transform;
+            Duration = duration,
+            Easing = ease,
+            FillMode = FillMode.Forward,
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0d),
+                    Setters = { new Setter(property, from) }
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1d),
+                    Setters = { new Setter(property, to) }
+                }
+            }
+        };
+
+    private static async void RunTracked(Animatable owner, Animation animation)
+    {
+        var generation = NextGeneration(owner);
+        try
+        {
+            await animation.RunAsync(owner);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Animation failed: {ex.Message}");
         }
 
-        transform = new CompositeTransform();
-        element.RenderTransform = transform;
-        return transform;
+        // Nothing to do on completion: the animation already left the final value in place.
+        _ = generation;
     }
 
-    private static void ResetTranslate(FrameworkElement element)
+    private static int NextGeneration(Animatable owner)
     {
-        if (element.RenderTransform is CompositeTransform transform)
+        var generation = Running.GetOrCreateValue(owner);
+        return ++generation.Value;
+    }
+
+    private static int GenerationOf(Animatable owner) =>
+        Running.TryGetValue(owner, out var generation) ? generation.Value : 0;
+
+    private static TranslateTransform EnsureTransform(Control element)
+    {
+        if (element.RenderTransform is TranslateTransform translate)
         {
-            transform.TranslateX = 0;
-            transform.TranslateY = 0;
+            return translate;
+        }
+
+        if (element.RenderTransform is not TransformGroup group)
+        {
+            group = new TransformGroup();
+            element.RenderTransform = group;
+        }
+
+        foreach (var child in group.Children)
+        {
+            if (child is TranslateTransform existing)
+            {
+                return existing;
+            }
+        }
+
+        translate = new TranslateTransform();
+        group.Children.Add(translate);
+        return translate;
+    }
+
+    private static void ResetTranslate(Control element)
+    {
+        if (element.RenderTransform is TranslateTransform translate)
+        {
+            translate.X = 0;
+            translate.Y = 0;
+        }
+        else if (element.RenderTransform is TransformGroup group)
+        {
+            foreach (var child in group.Children)
+            {
+                if (child is TranslateTransform t)
+                {
+                    t.X = 0;
+                    t.Y = 0;
+                }
+            }
         }
     }
 }

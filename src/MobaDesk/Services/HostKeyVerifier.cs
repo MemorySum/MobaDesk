@@ -46,7 +46,7 @@ public static class HostKeyVerifier
         }
 
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!shell.DispatcherQueue.TryEnqueue(async () =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
         {
             try
             {
@@ -57,11 +57,7 @@ public static class HostKeyVerifier
                 Log.Error("Host key confirmation dialog failed", ex);
                 completion.TrySetResult(false);
             }
-        }))
-        {
-            Log.Error("Cannot enqueue the host key confirmation dialog.");
-            return false;
-        }
+        });
 
         // The caller is an SSH background thread; blocking here keeps CanTrust
         // synchronous, as required by SSH.NET's HostKeyReceived event. The timeout

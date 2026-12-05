@@ -1,8 +1,9 @@
+using Avalonia.Media;
+using FluentIcons.Common;
+using MobaDesk.Services;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
-using Microsoft.UI.Xaml.Media;
-using MobaDesk.Services;
 
 namespace MobaDesk.Models;
 
@@ -67,7 +68,7 @@ public sealed class ConnectionProfile : INotifyPropertyChanged
                 Notify(nameof(ColorBrush));
             }
             Notify(nameof(ProtocolLabel));
-            Notify(nameof(ProtocolGlyph));
+            Notify(nameof(ProtocolSymbol));
             Notify(nameof(DefaultPort));
             Notify(nameof(ColorHex));
             Notify(nameof(ColorBrush));
@@ -170,13 +171,13 @@ public sealed class ConnectionProfile : INotifyPropertyChanged
     };
 
     [JsonIgnore]
-    public string ProtocolGlyph => Protocol switch
+    public Symbol ProtocolSymbol => Protocol switch
     {
-        ProtocolKind.Ssh => "\uE756",
-        ProtocolKind.Sftp => "\uE8B7",
-        ProtocolKind.Ftp => "\uE896",
-        ProtocolKind.Rdp => "\uE7F4",
-        _ => "\uE774"
+        ProtocolKind.Ssh => Symbol.Prompt,
+        ProtocolKind.Sftp => Symbol.FolderOpen,
+        ProtocolKind.Ftp => Symbol.FolderOpen,
+        ProtocolKind.Rdp => Symbol.Desktop,
+        _ => Symbol.Globe
     };
 
     [JsonIgnore]
@@ -264,18 +265,18 @@ public sealed class ConnectionProfile : INotifyPropertyChanged
         _ => "#38BDF8"
     };
 
-    private static Windows.UI.Color ParseColor(string hex)
+    private static Color ParseColor(string hex)
     {
         hex = (hex ?? "").TrimStart('#');
         if (hex.Length == 6)
         {
-            return Windows.UI.Color.FromArgb(255,
+            return Color.FromArgb(255,
                 Convert.ToByte(hex.Substring(0, 2), 16),
                 Convert.ToByte(hex.Substring(2, 2), 16),
                 Convert.ToByte(hex.Substring(4, 2), 16));
         }
 
-        return Windows.UI.Color.FromArgb(255, 0x38, 0xBD, 0xF8);
+        return Color.FromArgb(255, 0x38, 0xBD, 0xF8);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

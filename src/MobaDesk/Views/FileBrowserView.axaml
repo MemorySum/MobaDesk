@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="MobaDesk.Views.FileBrowserView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:fi="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
+    xmlns:sym="clr-namespace:FluentIcons.Common;assembly=FluentIcons.Common"
+    xmlns:controls="using:MobaDesk.Controls"
+    xmlns:models="using:MobaDesk.Models"
+    xmlns:loc="using:MobaDesk.Ui">
+
+    <Grid Background="{DynamicResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Padding="14,8" Background="{DynamicResource LayerFillColorDefaultBrush}">
+        <Grid x:Name="HeaderPanel" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource WarningBrush}" />
+                <TextBlock x:Name="TitleText" loc:Loc.Key="File.Title" FontSize="13" FontWeight="SemiBold" />
+                <TextBlock x:Name="EndpointText" FontSize="11" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" HorizontalAlignment="Right">
+                <TextBlock x:Name="ItemCountText" FontSize="11" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,6,0" />
+                <Button x:Name="ReconnectButton" Theme="{StaticResource ToolbarButtonStyle}" Click="OnReconnectClick"
+                        loc:Loc.ToolTip="Common.Reconnect">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.ArrowClockwise}" />
+                </Button>
+            </StackPanel>
+
+        </Grid>
+        </Border>
+
+        <Border Grid.Row="1" Padding="8,6" Background="{DynamicResource LayerFillColorDefaultBrush}">
+        <Grid ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnUpClick"
+                        loc:Loc.ToolTip="Common.Up">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.ArrowUp}" />
+                </Button>
+            </StackPanel>
+
+
+            <Grid Grid.Column="1" ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="PathBox" FontSize="12" Height="30" CornerRadius="6"
+                         KeyDown="OnPathKeyDown" />
+                <Button Grid.Column="1" Theme="{StaticResource ToolbarButtonStyle}" Click="OnRefreshClick"
+                        loc:Loc.ToolTip="Common.Refresh">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.ArrowClockwise}" />
+                </Button>
+                <Button Grid.Column="2" Theme="{StaticResource ToolbarButtonStyle}" Click="OnNewFolderClick"
+                        loc:Loc.ToolTip="Common.NewFolder">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.FolderAdd}" />
+                </Button>
+                <ProgressBar x:Name="BusyRing" Grid.Column="3" Width="16" Height="4" IsIndeterminate="True"
+                             IsVisible="False" VerticalAlignment="Center" />
+            </Grid>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnUploadClick"
+                        loc:Loc.ToolTip="Common.Upload">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.ArrowUpload}" />
+                </Button>
+                <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnDownloadClick"
+                        loc:Loc.ToolTip="Common.Download">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.ArrowDownload}" />
+                </Button>
+                <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnRenameClick"
+                        loc:Loc.ToolTip="Common.Rename">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.Rename}" />
+                </Button>
+                <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnDeleteClick"
+                        loc:Loc.ToolTip="Common.Delete">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.Delete}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+        </Border>
+
+        <controls:InfoBar x:Name="StatusInfoBar" Grid.Row="2" Margin="8,2" Severity="Error" IsOpen="False"
+                 IsClosable="True" />
+
+        <Border Grid.Row="3" Padding="12,2,12,4">
+        <StackPanel x:Name="ProgressPanel" Spacing="3" IsVisible="False">
+            <TextBlock x:Name="ProgressText" FontSize="11" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <ProgressBar x:Name="TransferProgress" Maximum="100" Height="4" />
+        </StackPanel>
+        </Border>
+
+        <Border Grid.Row="4" Padding="14,3" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="92" />
+                <ColumnDefinition Width="76" />
+                <ColumnDefinition Width="108" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="1" loc:Loc.Key="File.Name" FontSize="10"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock Grid.Column="2" loc:Loc.Key="File.Permissions" FontSize="10"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock Grid.Column="3" loc:Loc.Key="File.Size" FontSize="10"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock Grid.Column="4" loc:Loc.Key="File.Modified" FontSize="10"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Grid>
+        </Border>
+
+        <ListBox x:Name="EntriesList" Grid.Row="5" SelectionMode="Multiple" Margin="0,0,0,4"
+                 PointerPressed="OnEntriesPointerPressed" KeyDown="OnEntriesKeyDown"
+                 DoubleTapped="OnEntriesDoubleTapped">
+            <ListBox.ContextFlyout>
+                <MenuFlyout Opening="OnEntriesContextOpening">
+                    <MenuItem x:Name="OpenEntryItem" loc:Loc.Key="File.Open" Click="OnOpenEntryContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Open}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="EditEntryItem" loc:Loc.Key="File.Edit" Click="OnEditContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Edit}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="DownloadEntryItem" loc:Loc.Key="File.Download"
+                              Click="OnDownloadContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.ArrowDownload}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="UploadHereItem" loc:Loc.Key="File.UploadHere"
+                              Click="OnUploadHereContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.ArrowUpload}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="NewFolderHereItem" loc:Loc.Key="File.NewFolderHere"
+                              Click="OnNewFolderHereContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.FolderAdd}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator x:Name="FolderActionsSeparator" />
+                    <MenuItem x:Name="RenameEntryItem" loc:Loc.Key="Common.Rename"
+                              Click="OnRenameContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Rename}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="CopyPathItem" loc:Loc.Key="File.CopyPath"
+                              Click="OnCopyPathContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Copy}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="RefreshEntryItem" loc:Loc.Key="Common.Refresh"
+                              Click="OnRefreshContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.ArrowClockwise}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator x:Name="DeleteSeparator" />
+                    <MenuItem x:Name="DeleteEntryItem" loc:Loc.Key="Common.Delete"
+                              Click="OnDeleteContextClick">
+                        <MenuItem.Icon>
+                            <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Delete}" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+                </MenuFlyout>
+            </ListBox.ContextFlyout>
+            <ListBox.ItemContainerTheme>
+                <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="MinHeight" Value="34" />
+                </ControlTheme>
+            </ListBox.ItemContainerTheme>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Border Padding="14,4">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="22" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="92" />
+                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="108" />
+                        </Grid.ColumnDefinitions>
+                        <fi:SymbolIcon Symbol="{Binding IconSymbol}" FontSize="15"
+                                       VerticalAlignment="Center" Foreground="{Binding IconBrush}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{Binding PermissionsText}" FontSize="11"
+                                   VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas, monospace"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontSize="11"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Grid.Column="4" Text="{Binding ModifiedText}" FontSize="11"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</UserControl>

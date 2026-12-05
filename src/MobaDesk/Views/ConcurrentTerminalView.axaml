@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="MobaDesk.Views.ConcurrentTerminalView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MobaDesk.Controls">
+
+    <Border Padding="6">
+    <Grid x:Name="LayoutGrid" RowSpacing="6" ColumnSpacing="0">
+        <controls:VerticalResizeHandle x:Name="ColumnSplitter" IsVisible="False" />
+        <controls:HorizontalResizeHandle x:Name="RowSplitter" IsVisible="False" />
+    </Grid>
+    </Border>
+</UserControl>

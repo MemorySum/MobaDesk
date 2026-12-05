@@ -1,4 +1,4 @@
-name: Build Installer
+name: Build Installers
 
 on:
   push:
@@ -10,10 +10,37 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/MobaDesk/MobaDesk.csproj | head -1)
+          if [ -z "$version" ]; then
+            echo "Version not found in src/MobaDesk/MobaDesk.csproj" >&2
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            if [ "$tag" != "$version" ]; then
+              echo "Tag '$GITHUB_REF_NAME' does not match <Version>$version</Version>." >&2
+              exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "MobaDesk version: $version"
+
+  windows:
+    needs: version
     runs-on: windows-latest
     timeout-minutes: 45
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,34 +48,8 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
 
-      - name: Show build context
-        shell: pwsh
-        run: |
-          git log -1 --oneline
-          Write-Host "ref=$env:GITHUB_REF sha=$env:GITHUB_SHA"
-
-      - name: Resolve version
-        id: version
-        shell: pwsh
-        run: |
-          [xml]$project = Get-Content src/MobaDesk/MobaDesk.csproj -Encoding UTF8
-          $version = ($project.Project.PropertyGroup.Version |
-            Where-Object { $_ } | Select-Object -First 1)
-          if (-not $version) { throw 'Version not found in src/MobaDesk/MobaDesk.csproj' }
-
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            $tag = $env:GITHUB_REF_NAME.TrimStart('v')
-            if ($tag -ne $version) {
-              throw "Tag '$($env:GITHUB_REF_NAME)' does not match <Version>$version</Version>."
-            }
-          }
-
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "MobaDesk version: $version"
-
-      # One self-contained publish feeds both the portable ZIP and the Inno Setup payload.
       - name: Publish self-contained payload
         shell: pwsh
         run: |
@@ -58,7 +59,7 @@ jobs:
       - name: Build portable ZIP
         shell: pwsh
         run: |
-          $ver = '${{ steps.version.outputs.version }}'
+          $ver = '${{ needs.version.outputs.version }}'
           $src = Join-Path $env:GITHUB_WORKSPACE 'publish\win-x64'
           $out = Join-Path $env:GITHUB_WORKSPACE 'installer\output'
           New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -84,7 +85,7 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          & "$env:GITHUB_WORKSPACE\installer\build-installer.ps1" -SkipPublish -Version '${{ steps.version.outputs.version }}'
+          & "$env:GITHUB_WORKSPACE\installer\build-installer.ps1" -SkipPublish -Version '${{ needs.version.outputs.version }}'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # ClickOnce needs Visual Studio MSBuild (GenerateBootstrapper), which windows-latest provides.
@@ -97,7 +98,7 @@ jobs:
       - name: Package ClickOnce ZIP
         shell: pwsh
         run: |
-          $ver = '${{ steps.version.outputs.version }}'
+          $ver = '${{ needs.version.outputs.version }}'
           $src = Join-Path $env:GITHUB_WORKSPACE 'publish\clickonce'
           $out = Join-Path $env:GITHUB_WORKSPACE 'installer\output'
           $zip = Join-Path $out "MobaDesk-ClickOnce-$ver.zip"
@@ -105,10 +106,10 @@ jobs:
           Compress-Archive -Path (Join-Path $src '*') -DestinationPath $zip -CompressionLevel Optimal
           Write-Host "ClickOnce ZIP: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
 
-      - name: Upload workflow artifact
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MobaDesk-${{ steps.version.outputs.version }}
+          name: windows
           path: |
             installer/output/MobaDesk-Setup-*.exe
             installer/output/version.json
@@ -116,19 +117,99 @@ jobs:
             installer/output/MobaDesk-ClickOnce-*.zip
           if-no-files-found: error
 
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build Linux packages
+        run: |
+          bash packaging/linux/build-package.sh \
+            '${{ needs.version.outputs.version }}' linux-x64 installer/output
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: |
+            installer/output/MobaDesk-*.tar.gz
+            installer/output/MobaDesk-*.deb
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            rid: osx-x64
+          - runner: macos-15
+            rid: osx-arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build macOS app
+        run: |
+          bash packaging/macos/build-app.sh \
+            '${{ needs.version.outputs.version }}' '${{ matrix.rid }}' installer/output
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.rid }}
+          path: |
+            installer/output/MobaDesk-*.zip
+            installer/output/MobaDesk-*.dmg
+          if-no-files-found: error
+
+  release:
+    needs: [version, windows, linux, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            installer/output/MobaDesk-Setup-*.exe
-            installer/output/version.json
-            installer/output/MobaDesk-Portable-*.zip
-            installer/output/MobaDesk-ClickOnce-*.zip
+            dist/MobaDesk-Setup-*.exe
+            dist/version.json
+            dist/MobaDesk-Portable-*.zip
+            dist/MobaDesk-ClickOnce-*.zip
+            dist/MobaDesk-*.tar.gz
+            dist/MobaDesk-*.deb
+            dist/MobaDesk-*.dmg
+            dist/MobaDesk-*-macos-*.zip
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            MobaDesk ${{ steps.version.outputs.version }} — Inno Setup installer, portable ZIP and ClickOnce package.
+            MobaDesk ${{ needs.version.outputs.version }} — Windows (Inno Setup / Portable / ClickOnce),
+            Linux (tar.gz / deb) and macOS (arm64 / x64 ZIP + DMG).
+
+            Linux packages require `libgtk-3-0` and `libwebkit2gtk-4.1-0` (or 4.0). macOS builds are
+            unsigned — right-click the app and choose Open on first launch.
 
             Update feed:
             `https://github.com/${{ github.repository }}/releases/latest/download/version.json`

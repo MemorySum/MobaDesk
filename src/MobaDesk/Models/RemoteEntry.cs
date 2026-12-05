@@ -1,6 +1,7 @@
-using System.ComponentModel;
-using Microsoft.UI.Xaml.Media;
+using Avalonia.Media;
+using FluentIcons.Common;
 using MobaDesk.Services;
+using System.ComponentModel;
 
 namespace MobaDesk.Models;
 
@@ -16,7 +17,7 @@ public sealed class RemoteEntry : INotifyPropertyChanged
     /// <summary>Unix permission bits (0x0000-0x0FFF), or -1 when the server does not report them.</summary>
     public int UnixMode { get; set; } = -1;
 
-    public string IconGlyph => IsDirectory ? "\uE8B7" : "\uE8A5";
+    public Symbol IconSymbol => IsDirectory ? Symbol.Folder : Symbol.Document;
     public string IconColorHex => FileIconPalette.ColorFor(Name, IsDirectory, IsSymlink);
     public Brush IconBrush => FileIconPalette.BrushFor(Name, IsDirectory, IsSymlink);
     public string KindLabel => Localization.T(IsDirectory ? "File.Kind.Folder" : "File.Kind.File");

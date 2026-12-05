@@ -1,4 +1,5 @@
-using Microsoft.UI.Xaml;
+using Avalonia;
+using FluentIcons.Common;
 using MobaDesk.Models;
 
 namespace MobaDesk.Views;
@@ -19,17 +20,17 @@ public sealed class SidebarRow
     public int Count { get; private init; }
     public double Indent { get; private init; }
 
-    public string ChevronGlyph => IsExpanded ? "\uE70D" : "\uE76C";
+    public Symbol ChevronSymbol => IsExpanded ? Symbol.ChevronDown : Symbol.ChevronRight;
 
     public string CountText => Count.ToString();
 
     public Thickness RowMargin => new(Indent, 0, 0, 0);
 
-    public Visibility FolderVisibility => IsFolder ? Visibility.Visible : Visibility.Collapsed;
+    public bool FolderVisibility => IsFolder;
 
-    public Visibility ProfileVisibility => IsFolder ? Visibility.Collapsed : Visibility.Visible;
+    public bool ProfileVisibility => !IsFolder;
 
-    public Visibility CountVisibility => Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public bool CountVisibility => Count > 0;
 
     public static SidebarRow ForFolder(string name, int count, bool expanded) => new()
     {

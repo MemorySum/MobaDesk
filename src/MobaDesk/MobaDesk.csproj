@@ -1,46 +1,41 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!--
+      Windows uses WinForms-hosted WebView2 for the terminal/editor. Linux and macOS use the
+      NativeWebView platform backends (WebKitGTK / WKWebView). Publish with -f to pick one.
+    -->
+    <TargetFrameworks>net10.0-windows10.0.19041.0;net10.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Platforms>x64</Platforms>
+    <!--
+      The unconditional WinExe keeps Visual Studio's outer (multi-target) evaluation
+      runnable; the net10.0 build uses a console host so Linux/macOS terminals work.
+    -->
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
-    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <OutputType Condition="'$(TargetFramework)' == 'net10.0'">Exe</OutputType>
     <RootNamespace>MobaDesk</RootNamespace>
     <AssemblyName>MobaDesk</AssemblyName>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Platforms>x64</Platforms>
-    <Platform>x64</Platform>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <UseWinUI>true</UseWinUI>
-    <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <EnableMsixTooling>false</EnableMsixTooling>
+    <ApplicationManifest Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">Assets\app.ico</ApplicationIcon>
+    <!-- WinForms is only used to activate the RDP ActiveX control (AxHost) on Windows. -->
+    <UseWindowsForms Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <Product>MobaDesk</Product>
-    <Description>MobaDesk - unlimited SSH, SFTP, FTP, RDP and server monitoring client for Windows.</Description>
+    <Description>MobaDesk - unlimited SSH, SFTP, FTP, RDP and server monitoring client, built with Avalonia UI.</Description>
     <AssemblyTitle>MobaDesk</AssemblyTitle>
     <Company>MobaDesk</Company>
-    <PublishReadyToRun>false</PublishReadyToRun>
-  </PropertyGroup>
-
-  <!--
-    Optional Native AOT. WinUI 3 payloads are not officially AOT-supported yet and the ILC step
-    needs the MSVC linker (Desktop development with C++ workload). Opt in with:
-      dotnet publish -c Release -p:MobaDeskNativeAot=true
-  -->
-  <PropertyGroup Condition="'$(MobaDeskNativeAot)' == 'true'">
-    <PublishAot>true</PublishAot>
-    <OptimizationPreference>Size</OptimizationPreference>
-    <IlcGenerateStackTraceData>false</IlcGenerateStackTraceData>
-    <StackTraceSupport>false</StackTraceSupport>
-    <EventSourceSupport>false</EventSourceSupport>
-    <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
-    <UseSystemResourceKeys>true</UseSystemResourceKeys>
-    <IsAotCompatible>true</IsAotCompatible>
-    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
-    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <BuiltInComInteropSupport Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">true</BuiltInComInteropSupport>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationTitle>MobaDesk</ApplicationTitle>
+    <!--
+      AVLN3001: dialogs and views take constructor arguments (a profile, settings, a session),
+      so they intentionally have no parameterless constructor. XAML is compiled into the
+      assembly, so the runtime loader the warning refers to is never used for them.
+    -->
+    <NoWarn>$(NoWarn);CS0067;CS0414;CS0169;AVLN3001</NoWarn>
   </PropertyGroup>
 
   <!-- Optional ReadyToRun: precompiled IL, no JIT at startup. Faster start, larger output. -->
@@ -48,125 +43,54 @@
     <PublishReadyToRun>true</PublishReadyToRun>
     <PublishReadyToRunComposite>false</PublishReadyToRunComposite>
   </PropertyGroup>
+
+  <!-- Optional Native AOT: native binary, no JIT. Experimental with native web views. -->
+  <PropertyGroup Condition="'$(MobaDeskNativeAot)' == 'true'">
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
   <ItemGroup>
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4948" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Semi.Avalonia" Version="12.1.0.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="SSH.NET" Version="2026.0.1" />
     <PackageReference Include="FluentFTP" Version="55.1.0" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
   </ItemGroup>
+
   <ItemGroup>
+    <!-- Keep WinForms/Drawing out of global usings so Avalonia types win in shared code. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NativeWebView" Version="12.2.0.4" />
+  </ItemGroup>
+
+  <!-- Native web engine backend for the target platform. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
+    <PackageReference Include="NativeWebView.Platform.Windows" Version="12.2.0.4" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="NativeWebView.Platform.Linux" Version="12.2.0.4" />
+    <PackageReference Include="NativeWebView.Platform.macOS" Version="12.2.0.4" />
+  </ItemGroup>
+
+  <!-- Native packages (SkiaSharp, HarfBuzz) ship PDBs that dominate release payloads. -->
+  <Target Name="RemovePublishPdbs" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(Configuration)' == 'Release'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**\*" />
     <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Resources\**\*.json" CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-
-  <!-- dotnet publish omits the compiled WinUI resource index for unpackaged apps; copy it explicitly. -->
-  <Target Name="CopyPriToPublish" AfterTargets="Publish"
-          Condition="'$(PublishProtocol)' != 'ClickOnce' and Exists('$(TargetDir)$(AssemblyName).pri')">
-    <Copy SourceFiles="$(TargetDir)$(AssemblyName).pri" DestinationFolder="$(PublishDir)" />
-  </Target>
-
-  <!--
-    For unpackaged WinUI apps Windows App SDK embeds its reg-free WinRT activatable-class
-    manifest into the final $(TargetPath) apphost, not into the intermediate apphost.exe that
-    ClickOnce's launcher uses by default. Without it the installed app fails at startup with
-    0x80040154 (REGDB_E_CLASSNOTREG) in Microsoft.UI.Xaml.dll. Point ClickOnce at the final exe.
-  -->
-  <Target Name="UseFinalAppHostForClickOnce" BeforeTargets="_DeploymentGenerateLauncher"
-          Condition="'$(PublishProtocol)' == 'ClickOnce'">
-    <PropertyGroup>
-      <_ClickOnceAppHostSize>0</_ClickOnceAppHostSize>
-      <_ClickOnceAppHostSize Condition="Exists('$(TargetDir)$(AssemblyName).exe')">$([System.IO.File]::ReadAllBytes('$(TargetDir)$(AssemblyName).exe').Length)</_ClickOnceAppHostSize>
-    </PropertyGroup>
-    <Error Condition="'$(_ClickOnceAppHostSize)' == '0'"
-           Text="ClickOnce publish needs a normal build first: run the Build target, then PublishOnly (see build-clickonce.ps1)." />
-    <Error Condition="'$(_ClickOnceAppHostSize)' != '0' and '$(_ClickOnceAppHostSize)' &lt; '200000'"
-           Text="ClickOnce publish: '$(TargetDir)$(AssemblyName).exe' has no embedded Windows App SDK manifest. Build without GenerateManifests/GenerateClickOnceManifests first, then run PublishOnly (see build-clickonce.ps1)." />
-    <Copy SourceFiles="$(TargetDir)$(AssemblyName).exe" DestinationFiles="$(AppHostIntermediatePath)" />
-  </Target>
-
-  <!--
-    ClickOnce generates its file list from ContentWithTargetPath during
-    _DeploymentComputeClickOnceManifestInfo, which runs before the AfterTargets=Publish copy above.
-    Windows App SDK registers its .pri resource indexes, WinRT metadata (.winmd), Microsoft.UI.Xaml
-    assets and the WinUI control strings (.mui) through ResolvedFileToPublish only, so ClickOnce
-    would otherwise omit them and the installed app would crash while loading resources
-    (0xC000027B / 0x80073B01). Add them before the ClickOnce manifest is computed.
-  -->
-  <Target Name="AddWinUiResourcesToClickOnceManifest" BeforeTargets="_DeploymentComputeClickOnceManifestInfo"
-          Condition="'$(PublishProtocol)' == 'ClickOnce'">
-    <ItemGroup>
-      <_ClickOnceWinUiFiles Include="$(TargetDir)*.pri" />
-      <_ClickOnceWinUiFiles Include="$(TargetDir)*.winmd" />
-      <_ClickOnceWinUiFiles Include="$(TargetDir)WindowsAppRuntime.png" />
-      <_ClickOnceWinUiFiles Include="$(TargetDir)Microsoft.UI.Xaml\Assets\**\*" />
-      <_ClickOnceWinUiFiles Include="$(TargetDir)en-us\*.mui" />
-      <_ClickOnceWinUiFiles Include="$(TargetDir)zh-CN\*.mui" />
-    </ItemGroup>
-
-    <!-- AssignTargetPath keeps the path relative to the build output (en-us\x.mui, *.winmd, ...). -->
-    <AssignTargetPath Files="@(_ClickOnceWinUiFiles)" RootFolder="$(TargetDir)">
-      <Output TaskParameter="AssignedFiles" ItemName="_ClickOnceWinUiFilesWithTargetPath" />
-    </AssignTargetPath>
-
-    <ItemGroup>
-      <ContentWithTargetPath Include="@(_ClickOnceWinUiFilesWithTargetPath)">
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-      </ContentWithTargetPath>
-    </ItemGroup>
-  </Target>
-
-  <!--
-    Slim payload for the self-contained publish. Windows App SDK 1.8 ships the Windows AI stack
-    (ONNX Runtime, DirectML, Windows.AI/Workloads/Widgets projections) plus ~86 locale resource
-    folders that MobaDesk never uses. Dropping them saves ~50 MB without changing behaviour.
-    Disable with -p:MobaDeskSlimPayload=false.
-  -->
-  <Target Name="SlimPublishPayload" AfterTargets="Publish" Condition="'$(MobaDeskSlimPayload)' != 'false'">
-    <CallTarget Targets="_DeleteSlimPayload" />
-  </Target>
-
-  <!-- Native AOT copies the .pdb after Publish, so prune once more once symbols are in place. -->
-  <Target Name="SlimPublishPayloadAfterAot" AfterTargets="_CopyAotSymbols"
-          Condition="'$(PublishAot)' == 'true' and '$(MobaDeskSlimPayload)' != 'false'">
-    <CallTarget Targets="_DeleteSlimPayload" />
-  </Target>
-
-  <Target Name="_DeleteSlimPayload">
-    <ItemGroup>
-      <!-- symbols -->
-      <SlimPayload Include="$(PublishDir)*.pdb" />
-
-      <!-- Windows AI / local model stack -->
-      <SlimPayload Include="$(PublishDir)onnxruntime.dll" />
-      <SlimPayload Include="$(PublishDir)onnxruntime_providers_shared.dll" />
-      <SlimPayload Include="$(PublishDir)DirectML.dll" />
-      <SlimPayload Include="$(PublishDir)Microsoft.ML.OnnxRuntime.dll" />
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.AI.*" />
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.Vision*" />
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.Internal.Vision.winmd" />
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.SemanticSearch.winmd" />
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.Workloads*" />
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.Private.Workloads.SessionManager.winmd" />
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.PrivateCommon.winmd" />
-      <SlimPayload Include="$(PublishDir)NpuDetect*" />
-      <SlimPayload Include="$(PublishDir)workloads*.json" />
-
-      <!-- Widgets / push notifications are not used by MobaDesk -->
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.Widgets*" />
-      <SlimPayload Include="$(PublishDir)Microsoft.Windows.PushNotifications*" />
-      <SlimPayload Include="$(PublishDir)PushNotificationsLongRunningTask.ProxyStub.dll" />
-
-      <!-- locale resources: keep the two UI languages MobaDesk supports -->
-      <SlimLocale Include="$(PublishDir)*\*.mui" />
-      <SlimLocale Remove="$(PublishDir)en-us\*.mui" />
-      <SlimLocale Remove="$(PublishDir)zh-CN\*.mui" />
-    </ItemGroup>
-
-    <Delete Files="@(SlimPayload)" />
-    <Delete Files="@(SlimLocale)" />
-    <RemoveDir Directories="@(SlimLocale->'%(RootDir)%(Directory)')" />
-  </Target>
 </Project>

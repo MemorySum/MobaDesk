@@ -1,6 +1,6 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using MobaDesk.Services;
 
 namespace MobaDesk.Ui;
@@ -9,35 +9,36 @@ namespace MobaDesk.Ui;
 /// Attached properties that keep XAML text in sync with <see cref="Localization"/>.
 /// Register visual roots so a language switch updates already-realized elements instantly.
 /// </summary>
-public static class Loc
+public class Loc
 {
-    private static readonly List<WeakReference<DependencyObject>> Roots = new();
+    private static readonly List<WeakReference<Visual>> Roots = new();
 
-    public static readonly DependencyProperty KeyProperty = DependencyProperty.RegisterAttached(
-        "Key", typeof(string), typeof(Loc), new PropertyMetadata(null, OnAnyPropertyChanged));
+    public static readonly AttachedProperty<string?> KeyProperty =
+        AvaloniaProperty.RegisterAttached<Loc, Control, string?>("Key", null);
 
-    public static readonly DependencyProperty HeaderProperty = DependencyProperty.RegisterAttached(
-        "Header", typeof(string), typeof(Loc), new PropertyMetadata(null, OnAnyPropertyChanged));
+    public static readonly AttachedProperty<string?> PlaceholderProperty =
+        AvaloniaProperty.RegisterAttached<Loc, Control, string?>("Placeholder", null);
 
-    public static readonly DependencyProperty PlaceholderProperty = DependencyProperty.RegisterAttached(
-        "Placeholder", typeof(string), typeof(Loc), new PropertyMetadata(null, OnAnyPropertyChanged));
+    public static readonly AttachedProperty<string?> ToolTipProperty =
+        AvaloniaProperty.RegisterAttached<Loc, Control, string?>("ToolTip", null);
 
-    public static readonly DependencyProperty ToolTipProperty = DependencyProperty.RegisterAttached(
-        "ToolTip", typeof(string), typeof(Loc), new PropertyMetadata(null, OnAnyPropertyChanged));
+    static Loc()
+    {
+        KeyProperty.Changed.AddClassHandler<Control>((element, _) => Apply(element));
+        PlaceholderProperty.Changed.AddClassHandler<Control>((element, _) => Apply(element));
+        ToolTipProperty.Changed.AddClassHandler<Control>((element, _) => Apply(element));
+    }
 
-    public static string? GetKey(DependencyObject element) => (string?)element.GetValue(KeyProperty);
-    public static void SetKey(DependencyObject element, string? value) => element.SetValue(KeyProperty, value);
+    public static string? GetKey(Control element) => element.GetValue(KeyProperty);
+    public static void SetKey(Control element, string? value) => element.SetValue(KeyProperty, value);
 
-    public static string? GetHeader(DependencyObject element) => (string?)element.GetValue(HeaderProperty);
-    public static void SetHeader(DependencyObject element, string? value) => element.SetValue(HeaderProperty, value);
+    public static string? GetPlaceholder(Control element) => element.GetValue(PlaceholderProperty);
+    public static void SetPlaceholder(Control element, string? value) => element.SetValue(PlaceholderProperty, value);
 
-    public static string? GetPlaceholder(DependencyObject element) => (string?)element.GetValue(PlaceholderProperty);
-    public static void SetPlaceholder(DependencyObject element, string? value) => element.SetValue(PlaceholderProperty, value);
+    public static string? GetToolTip(Control element) => element.GetValue(ToolTipProperty);
+    public static void SetToolTip(Control element, string? value) => element.SetValue(ToolTipProperty, value);
 
-    public static string? GetToolTip(DependencyObject element) => (string?)element.GetValue(ToolTipProperty);
-    public static void SetToolTip(DependencyObject element, string? value) => element.SetValue(ToolTipProperty, value);
-
-    public static void Register(DependencyObject root)
+    public static void Register(Visual root)
     {
         lock (Roots)
         {
@@ -51,31 +52,34 @@ public static class Loc
 
             if (!Roots.Any(r => r.TryGetTarget(out var target) && ReferenceEquals(target, root)))
             {
-                Roots.Add(new WeakReference<DependencyObject>(root));
+                Roots.Add(new WeakReference<Visual>(root));
             }
         }
 
         ApplyTree(root);
     }
 
-    public static void ApplyTree(DependencyObject? root)
+    public static void ApplyTree(Visual? root)
     {
         if (root == null)
         {
             return;
         }
 
-        Apply(root);
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
+        if (root is Control control)
         {
-            ApplyTree(VisualTreeHelper.GetChild(root, i));
+            Apply(control);
+        }
+
+        foreach (var child in root.GetVisualChildren())
+        {
+            ApplyTree(child);
         }
     }
 
     public static void ApplyAll()
     {
-        List<DependencyObject> roots = new();
+        List<Visual> roots = new();
         lock (Roots)
         {
             for (var i = Roots.Count - 1; i >= 0; i--)
@@ -97,9 +101,7 @@ public static class Loc
         }
     }
 
-    private static void OnAnyPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => Apply(d);
-
-    private static void Apply(DependencyObject element)
+    private static void Apply(Control element)
     {
         var key = GetKey(element);
         if (!string.IsNullOrEmpty(key))
@@ -110,38 +112,11 @@ public static class Loc
                 case TextBlock textBlock:
                     textBlock.Text = text;
                     break;
-                case MenuFlyoutItem menuItem:
-                    menuItem.Text = text;
-                    break;
-                case MenuFlyoutSubItem menuSubItem:
-                    menuSubItem.Text = text;
-                    break;
-                case AppBarButton appBarButton:
-                    appBarButton.Label = text;
+                case Avalonia.Controls.MenuItem menuItem:
+                    menuItem.Header = text;
                     break;
                 case ContentControl contentControl:
                     contentControl.Content = text;
-                    break;
-            }
-        }
-
-        var header = GetHeader(element);
-        if (!string.IsNullOrEmpty(header))
-        {
-            var text = Localization.T(header);
-            switch (element)
-            {
-                case TextBox textBox:
-                    textBox.Header = text;
-                    break;
-                case PasswordBox passwordBox:
-                    passwordBox.Header = text;
-                    break;
-                case ComboBox comboBox:
-                    comboBox.Header = text;
-                    break;
-                case NumberBox numberBox:
-                    numberBox.Header = text;
                     break;
             }
         }
@@ -155,8 +130,8 @@ public static class Loc
                 case TextBox textBox:
                     textBox.PlaceholderText = text;
                     break;
-                case PasswordBox passwordBox:
-                    passwordBox.PlaceholderText = text;
+                case ComboBox comboBox:
+                    comboBox.PlaceholderText = text;
                     break;
             }
         }
@@ -164,7 +139,7 @@ public static class Loc
         var toolTip = GetToolTip(element);
         if (!string.IsNullOrEmpty(toolTip))
         {
-            ToolTipService.SetToolTip(element, Localization.T(toolTip));
+            ToolTip.SetTip(element, Localization.T(toolTip));
         }
     }
 }

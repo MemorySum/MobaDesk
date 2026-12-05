@@ -1,0 +1,466 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="MobaDesk.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:fi="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
+    xmlns:sym="clr-namespace:FluentIcons.Common;assembly=FluentIcons.Common"
+    xmlns:views="using:MobaDesk.Views"
+    xmlns:controls="using:MobaDesk.Controls"
+    xmlns:loc="using:MobaDesk.Ui"
+    Title="MobaDesk">
+
+    <Grid x:Name="RootGrid" Background="Transparent" DragDrop.AllowDrop="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="46" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="30" />
+        </Grid.RowDefinitions>
+
+
+        <Border Grid.Row="0" Padding="14,0,0,0">
+        <Grid x:Name="AppTitleBar" Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Border Width="26" Height="26" CornerRadius="8">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#38BDF8" Offset="0" />
+                            <GradientStop Color="#2563EB" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <TextBlock Text="M" Foreground="White" FontWeight="Bold" FontSize="14"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="MobaDesk" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,1"
+                        VerticalAlignment="Center">
+                    <TextBlock loc:Loc.Key="App.Unlimited" FontSize="10"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </Border>
+            </StackPanel>
+
+
+            <Button x:Name="ToggleSidebarButton" Grid.Column="1" Theme="{StaticResource ToolbarButtonStyle}"
+                    Margin="14,0,0,0" VerticalAlignment="Center" Click="OnToggleSidebarClick"
+                    loc:Loc.ToolTip="App.ToggleSidebar">
+                <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.Navigation}" />
+            </Button>
+
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
+                        Margin="0,0,8,0">
+                <ToggleButton x:Name="BroadcastToggle" Theme="{StaticResource ToolbarToggleButtonStyle}"
+                              Click="OnBroadcastToggleClick" loc:Loc.ToolTip="Broadcast.ToolTip">
+                    <fi:SymbolIcon FontSize="14" Symbol="{x:Static sym:Symbol.Keyboard}" />
+                </ToggleButton>
+                <Button x:Name="SettingsButton" Theme="{StaticResource ToolbarButtonStyle}" Click="OnSettingsClick"
+                        loc:Loc.ToolTip="App.Settings">
+                    <fi:SymbolIcon FontSize="14" Symbol="{x:Static sym:Symbol.Settings}" />
+                </Button>
+                <Button x:Name="AboutButton" Theme="{StaticResource ToolbarButtonStyle}" Click="OnAboutClick"
+                        loc:Loc.ToolTip="App.About">
+                    <fi:SymbolIcon FontSize="14" Symbol="{x:Static sym:Symbol.Info}" />
+                </Button>
+            </StackPanel>
+
+
+            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button x:Name="MinimizeButton" Width="46" Height="46" Click="OnMinimizeClick"
+                        Background="Transparent" BorderThickness="0"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                        loc:Loc.ToolTip="Window.Minimize">
+                    <fi:SymbolIcon FontSize="10" Symbol="{x:Static sym:Symbol.Subtract}" />
+                </Button>
+                <Button x:Name="MaximizeButton" Width="46" Height="46" Click="OnMaximizeClick"
+                        Background="Transparent" BorderThickness="0"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                        loc:Loc.ToolTip="Window.Maximize">
+                    <fi:SymbolIcon FontSize="10" Symbol="{x:Static sym:Symbol.Square}" />
+                </Button>
+                <Button x:Name="CloseButton" Width="46" Height="46" Click="OnCloseClick"
+                        Background="Transparent" BorderThickness="0"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                        loc:Loc.ToolTip="Window.Close">
+                    <fi:SymbolIcon FontSize="10" Symbol="{x:Static sym:Symbol.Dismiss}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+        </Border>
+
+
+        <Grid x:Name="BodyGrid" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="296" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid x:Name="SidebarRoot" Grid.Column="0" Background="{DynamicResource LayerFillColorDefaultBrush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Padding="16,14,12,6">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock loc:Loc.Key="Sidebar.Sessions" FontSize="15" FontWeight="SemiBold" />
+                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="8"
+                                Padding="6,1" VerticalAlignment="Center">
+                            <TextBlock x:Name="ProfileCountText" Text="0" FontSize="10"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </Border>
+                    </StackPanel>
+
+                    <Button x:Name="AddSessionButton" HorizontalAlignment="Right"
+                            Theme="{StaticResource AccentButtonStyle}"
+                            Padding="10,4" Height="30" CornerRadius="6">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <fi:SymbolIcon FontSize="11" Symbol="{x:Static sym:Symbol.Add}" />
+                            <TextBlock loc:Loc.Key="Sidebar.New" FontSize="12" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem loc:Loc.Key="Protocol.SSH" Click="OnAddSsh">
+                                    <MenuItem.Icon>
+                                        <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Prompt}" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem loc:Loc.Key="Protocol.SFTP" Click="OnAddSftp">
+                                    <MenuItem.Icon>
+                                        <fi:SymbolIcon Symbol="{x:Static sym:Symbol.FolderOpen}" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem loc:Loc.Key="Protocol.FTP" Click="OnAddFtp">
+                                    <MenuItem.Icon>
+                                        <fi:SymbolIcon Symbol="{x:Static sym:Symbol.ArrowDownload}" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <Separator />
+                                <MenuItem loc:Loc.Key="Protocol.RDP" Click="OnAddRdp">
+                                    <MenuItem.Icon>
+                                        <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Desktop}" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <Separator />
+                                <MenuItem x:Name="NewFolderMenuItem" loc:Loc.Key="Sidebar.NewFolder"
+                                          Click="OnNewFolderClick">
+                                    <MenuItem.Icon>
+                                        <fi:SymbolIcon Symbol="{x:Static sym:Symbol.FolderAdd}" />
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+                </Border>
+
+                <TextBox x:Name="SearchBox" Grid.Row="1" Margin="16,4,16,10"
+                         loc:Loc.Placeholder="Sidebar.SearchPlaceholder"
+                         TextChanged="OnSearchChanged" FontSize="12" Height="32" CornerRadius="6" />
+
+                <ListBox x:Name="SessionsList" Grid.Row="2" Margin="8,0,8,8" SelectionMode="Multiple"
+                         SelectionChanged="OnSessionsSelectionChanged"
+                         DoubleTapped="OnSessionsDoubleTapped" KeyDown="OnSessionsKeyDown"
+                         PointerPressed="OnSessionsPointerPressed" PointerMoved="OnSessionsPointerMoved"
+                         PointerReleased="OnSessionsPointerReleased">
+                    <ListBox.ContextFlyout>
+                        <MenuFlyout Opening="OnSessionsContextOpening">
+                            <MenuItem x:Name="OpenItem" loc:Loc.Key="Sidebar.Open" Click="OnOpenContextClick">
+                                <MenuItem.Icon>
+                                    <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Open}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem x:Name="EditItem" loc:Loc.Key="Sidebar.Edit" Click="OnEditContextClick">
+                                <MenuItem.Icon>
+                                    <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Edit}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem x:Name="DuplicateItem" loc:Loc.Key="Sidebar.Duplicate"
+                                      Click="OnDuplicateContextClick">
+                                <MenuItem.Icon>
+                                    <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Copy}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem x:Name="MoveToItem" loc:Loc.Key="Sidebar.MoveTo">
+                                <MenuItem.Icon>
+                                    <fi:SymbolIcon Symbol="{x:Static sym:Symbol.FolderAdd}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <Separator x:Name="ProfileSeparator" />
+                            <MenuItem x:Name="DeleteItem" loc:Loc.Key="Common.Delete" Click="OnDeleteContextClick">
+                                <MenuItem.Icon>
+                                    <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Delete}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem x:Name="RenameFolderItem" loc:Loc.Key="Sidebar.RenameFolder"
+                                      Click="OnRenameFolderClick">
+                                <MenuItem.Icon>
+                                    <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Edit}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem x:Name="DeleteFolderItem" loc:Loc.Key="Sidebar.DeleteFolder"
+                                      Click="OnDeleteFolderClick">
+                                <MenuItem.Icon>
+                                    <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Delete}" />
+                                </MenuItem.Icon>
+                            </MenuItem>
+                        </MenuFlyout>
+                    </ListBox.ContextFlyout>
+                    <ListBox.ItemContainerTheme>
+                        <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0,1" />
+                            <Setter Property="CornerRadius" Value="8" />
+                        </ControlTheme>
+                    </ListBox.ItemContainerTheme>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+
+                                <Border Padding="6,5" IsVisible="{Binding FolderVisibility}">
+                                <Grid ColumnSpacing="6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="24" />
+                                        <ColumnDefinition Width="24" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Button Theme="{StaticResource ToolbarButtonStyle}" Width="24" Height="24"
+                                            Padding="0" Background="Transparent" Click="OnFolderToggleClick"
+                                            Tag="{Binding Folder}">
+                                        <fi:SymbolIcon FontSize="9" Symbol="{Binding ChevronSymbol}" />
+                                    </Button>
+
+
+                                    <fi:SymbolIcon Grid.Column="1" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Symbol="{x:Static sym:Symbol.FolderAdd}" />
+
+                                    <TextBlock Grid.Column="2" Text="{Binding Folder}" FontSize="12"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+
+                                    <Border Grid.Column="3" VerticalAlignment="Center" CornerRadius="4" Padding="5,1"
+                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            IsVisible="{Binding CountVisibility}">
+                                        <TextBlock Text="{Binding CountText}" FontSize="9"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </Border>
+                                </Grid>
+                                </Border>
+
+
+                                <Border Padding="10,7" Margin="{Binding RowMargin}" IsVisible="{Binding ProfileVisibility}">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="34" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Width="32" Height="32" CornerRadius="8"
+                                            Background="{Binding Profile.ColorBrush}">
+                                        <fi:SymbolIcon FontSize="14" Symbol="{Binding Profile.ProtocolSymbol}"
+                                                       Foreground="White"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{Binding Profile.Name}" FontSize="13"
+                                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Profile.Subtitle}" FontSize="11"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="4" Padding="5,1"
+                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                        <TextBlock Text="{Binding Profile.ProtocolLabel}" FontSize="9"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    </Border>
+                                </Grid>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Border Grid.Row="3" Padding="16,8,16,12">
+                <StackPanel Spacing="2">
+                    <TextBlock loc:Loc.Key="Sidebar.HintDoubleClick" FontSize="10"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    <TextBlock loc:Loc.Key="Sidebar.HintMultiSelect" FontSize="10"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    <TextBlock loc:Loc.Key="Sidebar.HintDrag" FontSize="10"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    <TextBlock loc:Loc.Key="Sidebar.HintUnlimited" FontSize="10"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Column="1" Background="Transparent">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+
+                <ScrollViewer x:Name="TabStrip" Grid.Row="0" IsVisible="False" Padding="8,4,8,0"
+                              HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel x:Name="TabStripPanel" Orientation="Horizontal" Spacing="4" />
+                </ScrollViewer>
+
+
+                <Grid Grid.Row="1">
+                    <Grid x:Name="TabContentHost" />
+
+                    <Grid x:Name="EmptyState">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <Border VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="620" Padding="40,24">
+                            <StackPanel Spacing="16">
+                                <Border Width="74" Height="74" CornerRadius="22" HorizontalAlignment="Center">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#38BDF8" Offset="0" />
+                                            <GradientStop Color="#2563EB" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <fi:SymbolIcon FontSize="32" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Symbol="{x:Static sym:Symbol.Prompt}" />
+                                </Border>
+
+                                <TextBlock loc:Loc.Key="Empty.Title" FontSize="26" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock loc:Loc.Key="Empty.Subtitle"
+                                           FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+                                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center"
+                                            Margin="0,8,0,0">
+                                    <Button Theme="{StaticResource AccentButtonStyle}" Click="OnAddSsh" Padding="16,7">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.Prompt}" />
+                                            <TextBlock loc:Loc.Key="Empty.NewSsh" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Click="OnAddSftp" Padding="14,7">
+                                        <TextBlock Text="SFTP" />
+                                    </Button>
+                                    <Button Click="OnAddFtp" Padding="14,7">
+                                        <TextBlock Text="FTP" />
+                                    </Button>
+                                    <Button Click="OnAddRdp" Padding="14,7">
+                                        <TextBlock Text="RDP" />
+                                    </Button>
+                                </StackPanel>
+
+
+                                <Border Theme="{StaticResource CardBorderStyle}" Margin="0,8,0,0">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <fi:SymbolIcon FontSize="13" Foreground="{StaticResource BrandBlueBrush}" Symbol="{x:Static sym:Symbol.Info}" />
+                                            <TextBlock loc:Loc.Key="Empty.Why" FontWeight="SemiBold" FontSize="13" />
+                                        </StackPanel>
+                                        <TextBlock TextWrapping="Wrap" FontSize="12" LineHeight="20"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   loc:Loc.Key="Empty.Features" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            </Border>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+
+                <controls:HorizontalResizeHandle x:Name="BroadcastSplitter" Grid.Row="2"
+                                                 IsVisible="False" />
+
+                <Border x:Name="BroadcastBar" Grid.Row="3" IsVisible="False" Padding="12,8"
+                        BorderThickness="0,1,0,0"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                        Background="{DynamicResource LayerFillColorDefaultBrush}">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <fi:SymbolIcon FontSize="14" VerticalAlignment="Top" Margin="0,8,0,0" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Symbol="{x:Static sym:Symbol.Keyboard}" />
+
+                        <TextBox x:Name="BroadcastCommandBox" Grid.Column="1" MinHeight="56"
+                                 CornerRadius="6" FontSize="12" FontFamily="Cascadia Mono, Consolas, monospace"
+                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                 loc:Loc.Placeholder="Broadcast.Placeholder" />
+
+                        <TextBlock x:Name="BroadcastCountText" Grid.Column="2" VerticalAlignment="Center"
+                                   FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+                        <Button x:Name="BroadcastClearButton" Grid.Column="3"
+                                Theme="{StaticResource ToolbarButtonStyle}"
+                                VerticalAlignment="Center" Click="OnBroadcastClearClick"
+                                loc:Loc.ToolTip="Broadcast.Clear">
+                            <fi:SymbolIcon FontSize="14" Symbol="{x:Static sym:Symbol.Eraser}" />
+                        </Button>
+
+                        <Button x:Name="BroadcastClearTerminalsButton" Grid.Column="4"
+                                Theme="{StaticResource ToolbarButtonStyle}"
+                                VerticalAlignment="Center" Click="OnBroadcastClearTerminalsClick"
+                                loc:Loc.ToolTip="Broadcast.ClearTerminalsToolTip">
+                            <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.Eraser}" />
+                        </Button>
+
+                        <Button x:Name="BroadcastCtrlCButton" Grid.Column="5"
+                                Theme="{StaticResource ToolbarButtonStyle}"
+                                VerticalAlignment="Center" Click="OnBroadcastCtrlCClick"
+                                loc:Loc.ToolTip="Broadcast.CtrlCToolTip">
+                            <TextBlock Text="⌃C" FontSize="11" FontFamily="Cascadia Mono, Consolas, monospace" />
+                        </Button>
+
+                        <Button x:Name="BroadcastSendButton" Grid.Column="6"
+                                Theme="{StaticResource AccentButtonStyle}"
+                                VerticalAlignment="Center" Padding="14,5" Click="OnBroadcastSendClick"
+                                loc:Loc.Key="Broadcast.Send" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+
+        <Border Grid.Row="2" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Background="{DynamicResource LayerFillColorDefaultBrush}">
+            <Border Padding="14,0">
+            <Grid>
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                    <Ellipse x:Name="StatusDot" Width="6" Height="6" Fill="{StaticResource SuccessBrush}" />
+                    <TextBlock x:Name="StatusText" loc:Loc.Key="Status.Ready" FontSize="11"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="SessionCountText" FontSize="11"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="VersionLabel" FontSize="11"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                </StackPanel>
+            </Grid>
+            </Border>
+        </Border>
+    </Grid>
+</Window>

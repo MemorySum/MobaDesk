@@ -1,29 +1,23 @@
-using System.Text;
-using System.Text.Json;
-using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.Web.WebView2.Core;
-using MobaDesk.Ui;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
 using MobaDesk.Models;
 using MobaDesk.Services;
-using MobaDesk.Services.FileSystems;
-using Windows.ApplicationModel.DataTransfer;
-using Windows.Foundation;
-using Windows.UI;
+using MobaDesk.Ui;
+using System.Text;
+using System.Text.Json;
 
 namespace MobaDesk.Views;
 
-public sealed partial class SshTerminalView : IAsyncDisposable
+public sealed partial class SshTerminalView : UserControl, IAsyncDisposable
 {
     private readonly ConnectionProfile _profile;
     private readonly SshCredentials _credentials;
-    private readonly DispatcherQueue _dispatcher;
-    private readonly DispatcherQueueTimer _flushTimer;
-    private readonly DispatcherQueueTimer _fontSaveTimer;
+    private readonly DispatcherTimer _flushTimer;
+    private readonly DispatcherTimer _fontSaveTimer;
     private readonly object _pendingLock = new();
     private readonly Queue<byte[]> _pending = new();
     private readonly SemaphoreSlim _writeGate = new(1, 1);
@@ -54,7 +48,6 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         InitializeComponent();
         _profile = profile;
         _credentials = credentials;
-        _dispatcher = DispatcherQueue.GetForCurrentThread();
 
         Loc.Register(this);
         Localization.LanguageChanged += OnLanguageChanged;
@@ -62,15 +55,13 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         EndpointLabel.Text = profile.Subtitle;
         AttachSession(_session);
 
-        _flushTimer = _dispatcher.CreateTimer();
-        _flushTimer.Interval = TimeSpan.FromMilliseconds(24);
+        _flushTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(24) };
         _flushTimer.Tick += (_, _) => FlushOutput();
 
-        _fontSaveTimer = _dispatcher.CreateTimer();
-        _fontSaveTimer.Interval = TimeSpan.FromMilliseconds(600);
-        _fontSaveTimer.IsRepeating = false;
+        _fontSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         _fontSaveTimer.Tick += (_, _) =>
         {
+            _fontSaveTimer.Stop();
             try
             {
                 App.Settings.Save();
@@ -81,8 +72,12 @@ public sealed partial class SshTerminalView : IAsyncDisposable
             }
         };
 
-        BroadcastCheck.Checked += OnBroadcastMembershipToggled;
-        BroadcastCheck.Unchecked += OnBroadcastMembershipToggled;
+        CopyMenuItem.InputGesture = new KeyGesture(Key.C, KeyModifiers.Control | KeyModifiers.Shift);
+        PasteMenuItem.InputGesture = new KeyGesture(Key.V, KeyModifiers.Control);
+        FindMenuItem.InputGesture = new KeyGesture(Key.F, KeyModifiers.Control | KeyModifiers.Shift);
+        ClearMenuItem.InputGesture = new KeyGesture(Key.L, KeyModifiers.Control | KeyModifiers.Shift);
+
+        BroadcastCheck.IsCheckedChanged += OnBroadcastMembershipToggled;
 
         SidePanelSplitter.DragMoved += OnSidePanelSplitterDragMoved;
 
@@ -103,7 +98,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
 
     public string ProfileName => _profile.Name;
 
-    private void OnBroadcastMembershipToggled(object sender, RoutedEventArgs e)
+    private void OnBroadcastMembershipToggled(object? sender, RoutedEventArgs e)
     {
         BroadcastMembershipChanged?.Invoke(this);
         FocusTerminal();
@@ -151,14 +146,14 @@ public sealed partial class SshTerminalView : IAsyncDisposable
     /// </summary>
     private async Task<bool> IsBracketedPasteActiveAsync()
     {
-        if (!_webReady || TerminalWeb.CoreWebView2 == null)
+        if (!_webReady)
         {
             return false;
         }
 
         try
         {
-            var json = await TerminalWeb.CoreWebView2.ExecuteScriptAsync(
+            var json = await TerminalWeb.ExecuteScriptAsync(
                 "window.term.getBracketedPasteMode()");
             return json == "true";
         }
@@ -242,7 +237,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         }
     }
 
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object? sender, EventArgs e)
     {
         Loaded -= OnLoaded;
         try
@@ -260,24 +255,13 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         try
         {
             Directory.CreateDirectory(AppPaths.WebViewDataDirectory);
-            await TerminalWeb.EnsureCoreWebView2Async();
-
-            var core = TerminalWeb.CoreWebView2;
-            core.Settings.AreDevToolsEnabled = false;
-            core.Settings.AreDefaultContextMenusEnabled = false;
-            core.Settings.IsStatusBarEnabled = false;
-            core.Settings.IsZoomControlEnabled = false;
-            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
-
-            core.WebMessageReceived += OnWebMessageReceived;
-
-            var assets = AppPaths.AssetsDirectory;
-            core.SetVirtualHostNameToFolderMapping("mobadesk.local", assets, CoreWebView2HostResourceAccessKind.Allow);
-            core.Navigate("https://mobadesk.local/terminal.html");
+            TerminalWeb.MessageReceived += OnWebMessageReceived;
+            await TerminalWeb.PrepareAsync();
+            TerminalWeb.NavigateAsset("terminal.html");
         }
         catch (Exception ex)
         {
-            Log.Error("Failed to initialize WebView2 terminal", ex);
+            Log.Error("Failed to initialize the terminal web view", ex);
             SetStatus("Ssh.InitFailed", StatusKind.Error);
             ShowOverlay("Ssh.TerminalInitFailed",
                 ex.Message + "\n" + Localization.T("Ssh.WebViewHint"), false, false);
@@ -302,7 +286,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
                 OnSessionClosed(message);
             }
         };
-        session.HostKey += fingerprint => _dispatcher.TryEnqueue(() =>
+        session.HostKey += fingerprint => Dispatcher.UIThread.Post(() =>
         {
             if (ReferenceEquals(session, _session))
             {
@@ -331,7 +315,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
 
     private void OnSessionClosed(string message)
     {
-        _dispatcher.TryEnqueue(() =>
+        Dispatcher.UIThread.Post(() =>
         {
             if (_disposed)
             {
@@ -408,19 +392,9 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         }
     }
 
-    private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    private async void OnWebMessageReceived(object? sender, string json)
     {
         if (_disposed)
-        {
-            return;
-        }
-
-        string? json;
-        try
-        {
-            json = e.TryGetWebMessageAsString();
-        }
-        catch
         {
             return;
         }
@@ -445,7 +419,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
                     _webReady = true;
                     _columns = Math.Max(20, GetInt(root, "cols", 100));
                     _rows = Math.Max(5, GetInt(root, "rows", 30));
-                    Log.Info($"Terminal ready {_columns}x{_rows}, view {TerminalWeb.ActualWidth:0}x{TerminalWeb.ActualHeight:0}");
+                    Log.Info($"Terminal ready {_columns}x{_rows}, view {TerminalWeb.ViewWidth:0}x{TerminalWeb.ViewHeight:0}");
                     await ConfigureTerminalAsync();
                     await ConnectAsync();
                     break;
@@ -546,7 +520,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
                     CopyOnSelect = App.Settings.CopyOnSelect
                 },
                 MobaDeskJsonContext.Default.TerminalConfigureOptions);
-            await TerminalWeb.CoreWebView2.ExecuteScriptAsync($"window.term.configure({options});");
+            await TerminalWeb.ExecuteScriptAsync($"window.term.configure({options});");
         }
         catch (Exception ex)
         {
@@ -587,9 +561,9 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         await _writeGate.WaitAsync();
         try
         {
-            if (_webReady && !_disposed && TerminalWeb.CoreWebView2 != null)
+            if (_webReady && !_disposed)
             {
-                await TerminalWeb.CoreWebView2.ExecuteScriptAsync($"window.term.write('{base64}');");
+                await TerminalWeb.ExecuteScriptAsync($"window.term.write('{base64}');");
             }
         }
         catch (Exception ex)
@@ -604,7 +578,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
 
     private async Task WriteTextToTerminalAsync(string text)
     {
-        if (!_webReady || TerminalWeb.CoreWebView2 == null)
+        if (!_webReady)
         {
             return;
         }
@@ -612,7 +586,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         try
         {
             var script = $"window.term.writeText({JsonSerializer.Serialize(text, MobaDeskJsonContext.Default.String)});";
-            await TerminalWeb.CoreWebView2.ExecuteScriptAsync(script);
+            await TerminalWeb.ExecuteScriptAsync(script);
         }
         catch
         {
@@ -624,8 +598,8 @@ public sealed partial class SshTerminalView : IAsyncDisposable
     {
         try
         {
-            TerminalWeb.Focus(FocusState.Programmatic);
-            TerminalWeb.CoreWebView2?.ExecuteScriptAsync("window.term.focus();");
+            TerminalWeb.Focus();
+            _ = TerminalWeb.ExecuteScriptAsync("window.term.focus();");
         }
         catch
         {
@@ -633,22 +607,24 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         }
     }
 
-    private void OnTerminalAreaPointerPressed(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) =>
+    private void OnTerminalAreaPointerPressed(object? sender, PointerPressedEventArgs e) =>
         FocusTerminal();
 
-    private void OnTerminalAreaTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) =>
+    private void OnTerminalAreaTapped(object? sender, TappedEventArgs e) =>
         FocusTerminal();
 
     private static int GetInt(JsonElement root, string property, int fallback) =>
         root.TryGetProperty(property, out var value) && value.TryGetInt32(out var result) ? result : fallback;
 
-    private static void CopyToClipboard(string text)
+    private void CopyToClipboard(string text)
     {
         try
         {
-            var package = new DataPackage();
-            package.SetText(text);
-            Clipboard.SetContent(package);
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard != null)
+            {
+                _ = clipboard.SetTextAsync(text);
+            }
         }
         catch (Exception ex)
         {
@@ -660,10 +636,10 @@ public sealed partial class SshTerminalView : IAsyncDisposable
     {
         try
         {
-            var content = Clipboard.GetContent();
-            if (content.Contains(StandardDataFormats.Text))
+            var clipboard = App.Shell?.Clipboard;
+            if (clipboard != null)
             {
-                return await content.GetTextAsync();
+                return await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard) ?? "";
             }
         }
         catch (Exception ex)
@@ -705,38 +681,39 @@ public sealed partial class SshTerminalView : IAsyncDisposable
 
     private void ApplyOverlay()
     {
-        BusyOverlay.Visibility = Visibility.Visible;
+        // The web view is a native child surface that would otherwise paint over the overlay.
+        TerminalWeb.IsVisible = false;
+        BusyOverlay.IsVisible = true;
         BusyTitle.Text = Localization.T(_overlayKey);
         BusyDetail.Text = _overlayDetail ?? "";
-        BusyDetail.Visibility = string.IsNullOrEmpty(_overlayDetail)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-        BusyRing.Visibility = _overlayBusy ? Visibility.Visible : Visibility.Collapsed;
-        BusyRing.IsActive = _overlayBusy;
-        RetryButton.Visibility = _overlayRetry ? Visibility.Visible : Visibility.Collapsed;
+        BusyDetail.IsVisible = !string.IsNullOrEmpty(_overlayDetail);
+        BusyRing.IsVisible = _overlayBusy;
+        BusyRing.IsIndeterminate = _overlayBusy;
+        RetryButton.IsVisible = _overlayRetry;
     }
 
     private void HideOverlay()
     {
         _overlayVisible = false;
-        BusyOverlay.Visibility = Visibility.Collapsed;
+        BusyOverlay.IsVisible = false;
+        TerminalWeb.IsVisible = true;
     }
 
     private void ToggleSidePanel(string kind)
     {
-        if (SidePanel.Visibility == Visibility.Visible && _activeSide == kind)
+        if (SidePanel.IsVisible && _activeSide == kind)
         {
-            SidePanel.Visibility = Visibility.Collapsed;
+            SidePanel.IsVisible = false;
         }
         else
         {
-            SidePanel.Visibility = Visibility.Visible;
+            SidePanel.IsVisible = true;
             _activeSide = kind;
             ShowSideContent(kind);
         }
 
         UpdateSideButtons();
-        SidePanelSplitter.Visibility = SidePanel.Visibility;
+        SidePanelSplitter.IsVisible = SidePanel.IsVisible;
         FocusTerminal();
     }
 
@@ -766,50 +743,49 @@ public sealed partial class SshTerminalView : IAsyncDisposable
 
     private void UpdateSideButtons()
     {
-        var sftpOpen = SidePanel.Visibility == Visibility.Visible && _activeSide == "sftp";
-        var monitorOpen = SidePanel.Visibility == Visibility.Visible && _activeSide == "monitor";
+        var sftpOpen = SidePanel.IsVisible && _activeSide == "sftp";
+        var monitorOpen = SidePanel.IsVisible && _activeSide == "monitor";
         SftpButton.IsChecked = sftpOpen;
         MonitorButton.IsChecked = monitorOpen;
         SftpToggle.IsChecked = sftpOpen;
         MonitorToggle.IsChecked = monitorOpen;
     }
 
-    private void OnSftpToggleClick(object sender, RoutedEventArgs e) => ToggleSidePanel("sftp");
+    private void OnSftpToggleClick(object? sender, RoutedEventArgs e) => ToggleSidePanel("sftp");
 
-    private void OnMonitorToggleClick(object sender, RoutedEventArgs e) => ToggleSidePanel("monitor");
+    private void OnMonitorToggleClick(object? sender, RoutedEventArgs e) => ToggleSidePanel("monitor");
 
-    private void OnCloseSidePanelClick(object sender, RoutedEventArgs e)
+    private void OnCloseSidePanelClick(object? sender, RoutedEventArgs e)
     {
-        SidePanel.Visibility = Visibility.Collapsed;
-        SidePanelSplitter.Visibility = Visibility.Collapsed;
+        SidePanel.IsVisible = false;
+        SidePanelSplitter.IsVisible = false;
         UpdateSideButtons();
         FocusTerminal();
     }
 
     private void OnSidePanelSplitterDragMoved(object? sender, double pointerX)
     {
-        if (SidePanel.Visibility != Visibility.Visible || SidePanel.Parent is not FrameworkElement container)
+        if (!SidePanel.IsVisible || SidePanel.Parent is not Control container)
         {
             return;
         }
 
-        var panelLeft = pointerX + SidePanelSplitter.ActualWidth / 2;
-        var max = Math.Max(280, container.ActualWidth * 0.8);
-        SidePanel.Width = Math.Clamp(container.ActualWidth - panelLeft, 280, max);
+        var panelLeft = pointerX + SidePanelSplitter.Bounds.Width / 2;
+        var max = Math.Max(280, container.Bounds.Width * 0.8);
+        SidePanel.Width = Math.Clamp(container.Bounds.Width - panelLeft, 280, max);
     }
 
-    private void OnTerminalMenuOpening(object sender, object e) => CopyMenuItem.IsEnabled = _hasSelection;
+    private void OnTerminalMenuOpening(object? sender, EventArgs e) => CopyMenuItem.IsEnabled = _hasSelection;
 
     private void ShowTerminalMenu(double x, double y)
     {
         try
         {
             CopyMenuItem.IsEnabled = _hasSelection;
-            var options = new FlyoutShowOptions
+            if (TerminalArea.ContextFlyout is MenuFlyout menu)
             {
-                Position = new Point(Math.Max(0, x), Math.Max(0, y))
-            };
-            TerminalMenu.ShowAt(TerminalArea, options);
+                menu.ShowAt(TerminalArea);
+            }
         }
         catch (Exception ex)
         {
@@ -817,14 +793,14 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         }
     }
 
-    private async void OnCopyMenuItemClick(object sender, RoutedEventArgs e)
+    private async void OnCopyMenuItemClick(object? sender, RoutedEventArgs e)
     {
         try
         {
-            if (TerminalWeb.CoreWebView2 != null)
+            if (_webReady)
             {
-                var json = await TerminalWeb.CoreWebView2.ExecuteScriptAsync("window.term.getSelection()");
-                var text = JsonSerializer.Deserialize<string>(json);
+                var json = await TerminalWeb.ExecuteScriptAsync("window.term.getSelection()");
+                var text = json is null ? null : JsonSerializer.Deserialize<string>(json);
                 if (!string.IsNullOrEmpty(text))
                 {
                     CopyToClipboard(text);
@@ -841,7 +817,7 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         }
     }
 
-    private async void OnPasteMenuItemClick(object sender, RoutedEventArgs e) => await PasteClipboardAsync();
+    private async void OnPasteMenuItemClick(object? sender, RoutedEventArgs e) => await PasteClipboardAsync();
 
     private async Task PasteClipboardAsync()
     {
@@ -860,43 +836,43 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         FocusTerminal();
     }
 
-    private void OnFindMenuItemClick(object sender, RoutedEventArgs e) => ShowFindBar();
+    private void OnFindMenuItemClick(object? sender, RoutedEventArgs e) => ShowFindBar();
 
     private void ShowFindBar()
     {
-        FindBar.Visibility = Visibility.Visible;
-        FindBox.Focus(FocusState.Programmatic);
+        FindBar.IsVisible = true;
+        FindBox.Focus();
         FindBox.SelectAll();
     }
 
     private void HideFindBar()
     {
-        FindBar.Visibility = Visibility.Collapsed;
+        FindBar.IsVisible = false;
         ExecuteTerminalScript("window.term.clearSelection(); window.term.focus();");
     }
 
-    private void OnFindCloseClick(object sender, RoutedEventArgs e) => HideFindBar();
+    private void OnFindCloseClick(object? sender, RoutedEventArgs e) => HideFindBar();
 
-    private void OnFindNextClick(object sender, RoutedEventArgs e) => RunFind(false);
+    private void OnFindNextClick(object? sender, RoutedEventArgs e) => RunFind(false);
 
-    private void OnFindPreviousClick(object sender, RoutedEventArgs e) => RunFind(true);
+    private void OnFindPreviousClick(object? sender, RoutedEventArgs e) => RunFind(true);
 
-    private void OnFindTextChanged(object sender, TextChangedEventArgs e)
+    private void OnFindTextChanged(object? sender, TextChangedEventArgs e)
     {
-        if (FindBar.Visibility == Visibility.Visible && !string.IsNullOrEmpty(FindBox.Text))
+        if (FindBar.IsVisible && !string.IsNullOrEmpty(FindBox.Text))
         {
             RunFind(false);
         }
     }
 
-    private void OnFindBoxKeyDown(object sender, KeyRoutedEventArgs e)
+    private void OnFindBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Windows.System.VirtualKey.Enter)
+        if (e.Key == Key.Enter)
         {
             e.Handled = true;
             RunFind(false);
         }
-        else if (e.Key == Windows.System.VirtualKey.Escape)
+        else if (e.Key == Key.Escape)
         {
             e.Handled = true;
             HideFindBar();
@@ -915,23 +891,23 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         ExecuteTerminalScript($"window.term.findNext({literal}, {(backwards ? "true" : "false")});");
     }
 
-    private void OnSelectAllClick(object sender, RoutedEventArgs e) =>
+    private void OnSelectAllClick(object? sender, RoutedEventArgs e) =>
         ExecuteTerminalScript("window.term.selectAll(); window.term.focus();");
 
-    private void OnClearSelectionClick(object sender, RoutedEventArgs e) =>
+    private void OnClearSelectionClick(object? sender, RoutedEventArgs e) =>
         ExecuteTerminalScript("window.term.clearSelection(); window.term.focus();");
 
-    private void OnSplitHorizontalClick(object sender, RoutedEventArgs e) =>
+    private void OnSplitHorizontalClick(object? sender, RoutedEventArgs e) =>
         App.Shell?.OpenSplitTab(_profile, _credentials, horizontal: true);
 
-    private void OnSplitVerticalClick(object sender, RoutedEventArgs e) =>
+    private void OnSplitVerticalClick(object? sender, RoutedEventArgs e) =>
         App.Shell?.OpenSplitTab(_profile, _credentials, horizontal: false);
 
     private void ExecuteTerminalScript(string script)
     {
         try
         {
-            _ = TerminalWeb.CoreWebView2?.ExecuteScriptAsync(script);
+            _ = TerminalWeb.ExecuteScriptAsync(script);
         }
         catch
         {
@@ -942,13 +918,13 @@ public sealed partial class SshTerminalView : IAsyncDisposable
     /// <summary>Clears the terminal screen and scrollback without moving keyboard focus.</summary>
     public void ClearTerminal() => ExecuteTerminalScript("window.term.clear();");
 
-    private void OnClearClick(object sender, RoutedEventArgs e)
+    private void OnClearClick(object? sender, RoutedEventArgs e)
     {
         ClearTerminal();
         ExecuteTerminalScript("window.term.focus();");
     }
 
-    private async void OnReconnectClick(object sender, RoutedEventArgs e)
+    private async void OnReconnectClick(object? sender, RoutedEventArgs e)
     {
         if (_disposed)
         {
@@ -1031,4 +1007,3 @@ public sealed partial class SshTerminalView : IAsyncDisposable
         Error
     }
 }
-

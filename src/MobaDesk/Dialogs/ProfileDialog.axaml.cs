@@ -1,18 +1,22 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.Storage.Pickers;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using MobaDesk.Models;
 using MobaDesk.Services;
+using System.Diagnostics;
+using System.Net.Sockets;
 
 namespace MobaDesk.Dialogs;
 
-public sealed partial class ProfileDialog : ContentDialog
+public sealed partial class ProfileDialog : DialogWindow
 {
     private readonly ConnectionProfile _draft;
     private readonly bool _isNew;
     private int _lastProtocolIndex;
+    private CancellationTokenSource? _testCts;
 
-    public ConnectionProfile? Result { get; private set; }
+    public new ConnectionProfile? Result { get; private set; }
 
     public ProfileDialog(ConnectionProfile draft, bool isNew = false)
     {
@@ -30,6 +34,8 @@ public sealed partial class ProfileDialog : ContentDialog
         ProtocolCombo.SelectionChanged += (_, _) => OnProtocolChanged();
         AuthCombo.SelectionChanged += (_, _) => UpdateSections();
         PrimaryButtonClick += OnSaveClick;
+        TestConnectionButton.Click += OnTestConnectionClick;
+        Closed += (_, _) => _testCts?.Cancel();
 
         UpdateSections();
     }
@@ -55,7 +61,6 @@ public sealed partial class ProfileDialog : ContentDialog
         var rdp = _draft.Rdp ?? new RdpSettings();
         RdpWidthBox.Value = rdp.Width;
         RdpHeightBox.Value = rdp.Height;
-        FullScreenCheck.IsChecked = rdp.FullScreen;
         RedirectDrivesCheck.IsChecked = rdp.RedirectDrives;
         RedirectClipboardCheck.IsChecked = rdp.RedirectClipboard;
         DomainBox.Text = rdp.Domain;
@@ -92,7 +97,7 @@ public sealed partial class ProfileDialog : ContentDialog
             _ => 22
         };
 
-        if (_isNew || double.IsNaN(PortBox.Value) || (int)PortBox.Value == previousDefault)
+        if (_isNew || PortBox.Value is null || (int)PortBox.Value == previousDefault)
         {
             PortBox.Value = newDefault;
         }
@@ -121,19 +126,19 @@ public sealed partial class ProfileDialog : ContentDialog
         var sshLike = protocol is ProtocolKind.Ssh or ProtocolKind.Sftp;
         var useKey = AuthCombo.SelectedIndex == 1;
 
-        AuthCombo.Visibility = sshLike ? Visibility.Visible : Visibility.Collapsed;
-        KeyPanel.Visibility = sshLike && useKey ? Visibility.Visible : Visibility.Collapsed;
-        UseTlsCheck.Visibility = protocol == ProtocolKind.Ftp ? Visibility.Visible : Visibility.Collapsed;
-        RdpPanel.Visibility = protocol == ProtocolKind.Rdp ? Visibility.Visible : Visibility.Collapsed;
-        PortBox.Value = double.IsNaN(PortBox.Value) ? 22 : PortBox.Value;
+        AuthCombo.IsVisible = sshLike;
+        KeyPanel.IsVisible = sshLike && useKey;
+        UseTlsCheck.IsVisible = protocol == ProtocolKind.Ftp;
+        RdpPanel.IsVisible = protocol == ProtocolKind.Rdp;
+        PortBox.Value ??= 22;
     }
 
-    private void OnSaveClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    private void OnSaveClick(object? sender, ContentDialogButtonClickEventArgs args)
     {
         ErrorBar.IsOpen = false;
         var protocol = (ProtocolKind)Math.Max(0, ProtocolCombo.SelectedIndex);
-        var host = HostBox.Text.Trim();
-        var user = UserBox.Text.Trim();
+        var host = HostBox.Text?.Trim() ?? string.Empty;
+        var user = UserBox.Text?.Trim() ?? string.Empty;
 
         if (string.IsNullOrEmpty(host))
         {
@@ -147,7 +152,7 @@ public sealed partial class ProfileDialog : ContentDialog
             return;
         }
 
-        var port = double.IsNaN(PortBox.Value) ? 22 : (int)PortBox.Value;
+        var port = PortBox.Value is null ? 22 : (int)PortBox.Value;
         if (port is < 1 or > 65535)
         {
             Fail(args, Localization.T("Profile.Validation.Port"));
@@ -162,18 +167,18 @@ public sealed partial class ProfileDialog : ContentDialog
         }
 
         _draft.Name = string.IsNullOrWhiteSpace(NameBox.Text) ? host : NameBox.Text.Trim();
-        var group = GroupBox.Text.Trim();
+        var group = GroupBox.Text?.Trim() ?? string.Empty;
         _draft.Group = group.Length == 0 || group == Localization.T("Common.DefaultGroup") ? "" : group;
         _draft.Protocol = protocol;
         _draft.Host = host;
         _draft.Port = port;
         _draft.Username = user;
         _draft.Auth = useKey ? AuthKind.PrivateKey : AuthKind.Password;
-        _draft.PrivateKeyPath = KeyPathBox.Text.Trim();
+        _draft.PrivateKeyPath = KeyPathBox.Text?.Trim() ?? string.Empty;
         _draft.UseTls = UseTlsCheck.IsChecked == true;
 
         var remember = SavePasswordCheck.IsChecked == true;
-        var typedPassword = PasswordInput.Password;
+        var typedPassword = PasswordInput.Text;
         if (!string.IsNullOrEmpty(typedPassword))
         {
             _draft.SetPassword(typedPassword);
@@ -184,9 +189,9 @@ public sealed partial class ProfileDialog : ContentDialog
             _draft.SetPassword(null);
             _draft.SetPassphrase(null);
         }
-        else if (!string.IsNullOrEmpty(PassphraseInput.Password))
+        else if (!string.IsNullOrEmpty(PassphraseInput.Text))
         {
-            _draft.SetPassphrase(PassphraseInput.Password);
+            _draft.SetPassphrase(PassphraseInput.Text);
         }
 
         _draft.SavePassword = remember;
@@ -195,12 +200,11 @@ public sealed partial class ProfileDialog : ContentDialog
 
         _draft.Rdp = new RdpSettings
         {
-            Width = ToInt(RdpWidthBox.Value, 1600),
-            Height = ToInt(RdpHeightBox.Value, 900),
-            FullScreen = FullScreenCheck.IsChecked == true,
+            Width = ToInt((double?)RdpWidthBox.Value, 1600),
+            Height = ToInt((double?)RdpHeightBox.Value, 900),
             RedirectDrives = RedirectDrivesCheck.IsChecked == true,
             RedirectClipboard = RedirectClipboardCheck.IsChecked == true,
-            Domain = DomainBox.Text.Trim()
+            Domain = DomainBox.Text?.Trim() ?? string.Empty
         };
 
         Result = _draft;
@@ -213,19 +217,27 @@ public sealed partial class ProfileDialog : ContentDialog
         ErrorBar.IsOpen = true;
     }
 
-    private static int ToInt(double value, int fallback) =>
-        double.IsNaN(value) ? fallback : (int)Math.Clamp(value, int.MinValue, int.MaxValue);
+    private static int ToInt(double? value, int fallback) =>
+        value is null ? fallback : (int)Math.Clamp(value.Value, int.MinValue, int.MaxValue);
 
-    private async void OnBrowseKeyClick(object sender, RoutedEventArgs e)
+    private async void OnBrowseKeyClick(object? sender, RoutedEventArgs e)
     {
         try
         {
-            var picker = new FileOpenPicker(App.Shell!.AppWindow.Id);
-            picker.FileTypeFilter.Add("*");
-            var file = await picker.PickSingleFileAsync();
-            if (file != null)
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                KeyPathBox.Text = file.Path;
+                Title = Localization.T("Common.Browse"),
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("All files") { Patterns = new[] { "*" } }
+                }
+            });
+
+            var path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+            if (!string.IsNullOrEmpty(path))
+            {
+                KeyPathBox.Text = path;
             }
         }
         catch (Exception ex)
@@ -233,5 +245,74 @@ public sealed partial class ProfileDialog : ContentDialog
             ErrorBar.Message = Localization.T("Profile.Validation.Picker", ex.Message);
             ErrorBar.IsOpen = true;
         }
+    }
+
+    /// <summary>
+    /// Checks that the host and port currently typed in the dialog accept a TCP connection.
+    /// This deliberately stops before authentication so an unsaved profile can be probed
+    /// without prompting for host keys or sending credentials.
+    /// </summary>
+    private async void OnTestConnectionClick(object? sender, RoutedEventArgs e)
+    {
+        if (_testCts != null)
+        {
+            return;
+        }
+
+        var host = HostBox.Text?.Trim() ?? string.Empty;
+        var port = PortBox.Value is null ? 0 : (int)PortBox.Value;
+        if (host.Length == 0 || port is < 1 or > 65535)
+        {
+            ShowTestResult(Localization.T("Profile.TestInvalid"), false);
+            return;
+        }
+
+        var timeoutSeconds = Math.Clamp(App.Settings.ConnectionTimeoutSeconds, 3, 15);
+        var timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        var cts = new CancellationTokenSource();
+        _testCts = cts;
+        TestConnectionButton.IsEnabled = false;
+        ShowTestResult(Localization.T("Profile.Testing", host, port), null);
+
+        var started = Stopwatch.StartNew();
+        try
+        {
+            using var client = new TcpClient();
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+            timeoutCts.CancelAfter(timeout);
+            await client.ConnectAsync(host, port, timeoutCts.Token);
+            started.Stop();
+            ShowTestResult(
+                Localization.T("Profile.TestSuccess", host, port, started.ElapsedMilliseconds), true);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // The dialog was closed while the probe was still running.
+        }
+        catch (OperationCanceledException)
+        {
+            ShowTestResult(Localization.T("Profile.TestTimeout", host, port, timeoutSeconds), false);
+        }
+        catch (Exception ex)
+        {
+            ShowTestResult(Localization.T("Profile.TestFailed", ex.Message), false);
+        }
+        finally
+        {
+            _testCts = null;
+            cts.Dispose();
+            TestConnectionButton.IsEnabled = true;
+        }
+    }
+
+    private void ShowTestResult(string text, bool? success)
+    {
+        TestConnectionText.Text = text;
+        TestConnectionText.Foreground = success switch
+        {
+            true => Brush.Parse("#34D399"),
+            false => Brush.Parse("#F87171"),
+            _ => null
+        };
     }
 }

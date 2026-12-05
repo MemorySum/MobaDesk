@@ -1,9 +1,12 @@
 # MobaDesk 开发进度
 
 > 记录日期：2026-11-19（含 2026-11-20 增补）
-> 项目路径：`F:\Projects\WINUI3`
+> 项目路径：`F:\Projects\WINUI3`（现已迁移到 `E:\Projects\WINUI3`）
 > 目标：用 WinUI 3 做一个类似 MobaXterm、**不限制并发 SSH 连接数**的多协议桌面客户端，支持 SSH / SFTP / FTP(FTPS) / RDP / Linux 服务器监控，并具备**可切换窗口材质、主题与多语言（均即时生效）**。
 > 当日总结（2026-11-20 全部改动一览）见 **第 19 节**。
+>
+> **2026-12-05：UI 框架已从 WinUI 3 迁移到 Avalonia，并进一步升级到 Avalonia 12 + .NET 10；
+> 同时完成 Windows / Linux / macOS 跨平台改造，见第 25、27 节。**
 
 ---
 
@@ -927,3 +930,246 @@ CI 首次运行发现并修复的问题：
   & "$script" -Version '<version>'
   ```
 - 本地以 PowerShell 7 按上述方式完整执行成功，输出 `MobaDesk-Setup-1.0.1.exe`。
+
+---
+
+## 25. 2026-12-05：UI 框架迁移至 Avalonia UI 11
+
+### 25.1 目标与范围
+
+把整个 WinUI 3 / Windows App SDK 前端移植到 Avalonia UI 11（Fluent 主题），保留原有
+功能与交互：SSH 终端、SFTP / FTP / FTPS、远程编辑器、RDP 启动、服务器监控、并发会话、
+标签页、会话文件夹、主题 / 材质 / 多语言热切换、安装包与自动更新。
+
+迁移后工程为普通 `net8.0-windows` 应用，不再依赖 Windows App SDK / WinUI 运行时，
+目标机器也无需安装 Windows App Runtime。
+
+### 25.2 入口与工程
+
+- 新增 `Program.cs`（`BuildAvaloniaApp` → `StartWithClassicDesktopLifetime`）与
+  `App.axaml` / `App.axaml.cs`（`IClassicDesktopStyleApplicationLifetime`）。
+- `MobaDesk.csproj`：移除 `Microsoft.WindowsAppSDK`、`Microsoft.Windows.SDK.BuildTools`、
+  `UseWinUI`、`WindowsPackageType`、`WindowsAppSDKSelfContained` 等属性；
+  改为 `Avalonia` / `Avalonia.Desktop` / `Avalonia.Themes.Fluent` / `Avalonia.Fonts.Inter`。
+- `TargetFramework` 由 `net8.0-windows10.0.19041.0` 改为 `net8.0-windows`，
+  服务探针工程同步调整（只为 `Avalonia.Media.Color` 引用 Avalonia 包）。
+- 全部 `.xaml` 重命名为 `.axaml`，样式 / 资源键沿用 Fluent 命名
+  （`TextFillColorPrimaryBrush` 等），在 `App.axaml` 的 ThemeDictionaries 中同时提供深/浅色值。
+
+### 25.3 控件与 API 替换
+
+| WinUI | Avalonia 迁移方案 |
+| --- | --- |
+| `ContentDialog` | `Dialogs/DialogWindow.cs`：真实无边框窗口 + 卡片外观，`ShowDialog(owner)` 模态，保留 `PrimaryButtonClick` / `Cancel` / `DefaultButton` 语义 |
+| `InfoBar` | `Controls/InfoBar.cs`：自绘横幅（Title / Message / Severity / IsOpen / IsClosable） |
+| `WebView2` 控件 | `Controls/WebView2Host.cs`：`NativeControlHost` 内托管 WinForms `Microsoft.Web.WebView2.WinForms.WebView2`，保留 `CoreWebView2`、脚本注入、WebMessage、虚拟主机映射；`MobaDesk.csproj` 开启 `UseWindowsForms` 并剔除未使用的 WPF WebView2 程序集引用 |
+| `FrameworkElement.IsLoaded` / `Visibility` | `IsAttachedToVisualTree()` / `IsVisible` |
+| `Storyboard` / `CompositeTransform` | `Animation.RunAsync` + `TranslateTransform`（`UiModeService`） |
+| `ThemeResource` | `DynamicResource` |
+| `SetResourceReference` | `ResourceReferenceExtensions`：绑定 `GetResourceObservable`，随主题变体实时更新 |
+| `x:Uid` 多语言 | `Localization/Loc.cs` 附加属性 `loc:Loc.Key` / `Placeholder` / `ToolTip` + 已实现元素注册，语言切换即时刷新 |
+| `SystemBackdrop`（Mica/Acrylic） | `ThemeService`：Win32 `DwmSetWindowAttribute(DWMWA_SYSTEMBACKDROP_TYPE)` + 主题感知色调；不可用时回退纯色 |
+| 标题栏拖拽 / 最大化 | `ExtendClientAreaToDecorationsHint` + 自绘 `AppTitleBar`，`BeginMoveDrag` 处理拖动与双击最大化 |
+
+### 25.4 构建 / 发布
+
+- `publish.ps1`：删除 Windows App SDK 相关参数与 WinUI AOT 崩溃提示；`-Fx` 只需 .NET 8
+  Desktop Runtime。实测 `-Fx` 输出 35.3 MB / 93 个文件。
+- `build-clickonce.ps1`：不再要求嵌入 Windows App SDK 清单；仍沿用「先 build 再 PublishOnly」
+  两段式，并校验不再有 `MobaDesk.pri`。
+- `ClickOnceProfile.pubxml`、GitHub Actions 与 Inno Setup 脚本移除 Windows App SDK 专属配置。
+- 已知限制：应用通过 WinForms 承载 WebView2，WinForms 未经官方 Native AOT 验证，
+  `-Aot` 仍标记为实验性。
+
+### 25.5 验证记录
+
+- `dotnet build -c Debug` / `-c Release`：0 错误；迁移中出现的 AVLN3001 已在 csproj 中说明并抑制
+  （对话框/视图按设计只有带参构造，XAML 为编译期加载）。
+- 实际启动：主窗口、会话侧栏、空状态页正常；新建会话对话框可打开、保存（字段、下拉、主题均正常）。
+- WebView2 宿主单独探针 + 应用内终端：`CoreWebView2` 初始化成功，终端页面加载并上报
+  `Terminal ready 152x44`，SSH 认证失败时错误路径与日志正常。
+- `tests/MobaDesk.ServiceProbe`：编译通过；RDP 文件生成 PASS；SSH/SFTP/监控需真实服务器凭据
+  （本机无测试服务，未做端到端认证）。
+- `publish.ps1 -Fx` 成功；默认自包含发布与 ClickOnce / Inno Setup 由 CI 按原流程验证。
+
+---
+
+## 26. 2026-12-05 修复与增补：窗口材质、系统主题跟随、测试连接
+
+### 26.1 Mica / Acrylic 不生效
+
+根因有两处：
+
+- Fluent 主题会给 `Window.Background` 设置不透明画刷（浅色 `#FFFFFF`、深色 `#000000`），
+  完全遮住 DWM 绘制的系统背景（Mica/Acrylic）。现在启用系统背景时把窗口背景设为透明，
+  切回纯色时清除本地值交还给主题样式。
+- `DWMWA_SYSTEMBACKDROP_TYPE` 的常量映射写错：Mica 使用了 Mica Alt 的值。
+  修正为 Mica=2（`DWMSBT_MAINWINDOW`）、Acrylic=3（`DWMSBT_TRANSIENTWINDOW`）、
+  Mica Alt=4（`DWMSBT_TABBEDWINDOW`），纯色时写 1（`DWMSBT_NONE`）。
+- 另外补上 `DwmExtendFrameIntoClientArea(-1)`，让 DWM 背景覆盖整个客户区；
+  并在主窗口 `Loaded` 后再应用一次材质（构造函数执行时原生窗口句柄还不存在）。
+
+主题切换方面补充了 `ActualThemeVariantChanged` 监听：Avalonia 会自动跟随系统刷新控件，
+但 DWM 背景与材质色调是命令式设置的，需要在系统主题变化时重新应用。
+
+验证（独立诊断宿主 + 截图）：Mica 显示桌面模糊背景、Acrylic 显示毛玻璃、
+纯色为不透明背景；明暗主题切换后窗口背景与控件配色同时变化。
+
+### 26.2 新建/编辑会话：测试连接
+
+- `DialogWindow` 新增 `FooterContent`，用于在底部按钮行左侧放置额外内容。
+- `ProfileDialog` 底部新增「测试连接」按钮与内联结果文字：
+  - 使用当前输入的主机 / 端口做 TCP 连通性检查，超时取设置中的连接超时（限制 3–15 秒）；
+  - 成功显示「连接成功：host:port（N ms）」，失败显示错误原因，超时单独提示；
+  - 只做 TCP 可达性检查，不进行认证、不触发主机密钥确认，因此未保存的会话也可安全测试；
+  - 测试进行中按钮禁用，关闭对话框会取消测试。
+- 新增本地化键：`Profile.TestConnection[Tip]`、`Profile.Testing`、`Profile.TestSuccess`、
+  `Profile.TestTimeout`、`Profile.TestFailed`、`Profile.TestInvalid`（中/英）。
+
+验证：诊断宿主打开真实 `ProfileDialog`，对本机监听端口测试显示成功，
+对关闭端口显示「连接失败：由于目标计算机积极拒绝，无法连接。」，按钮恢复可用。
+
+---
+
+## 27. 2026-12-05 增补：完整跨平台（.NET 10 + Avalonia 12 + NativeWebView）
+
+### 27.1 技术栈
+
+- 目标框架改为 `net10.0`（Linux/macOS）与 `net10.0-windows10.0.19041.0`（Windows），
+  Avalonia 升级到 12.2.1；移除 `UseWindowsForms`、`Microsoft.Web.WebView2` 与 WinForms 宿主。
+- 终端/编辑器统一走 MIT 许可的 `NativeWebView`：Windows 使用 WebView2，macOS 使用 WKWebView，
+  Linux 使用 WebKitGTK。页面资产由仅绑定 `127.0.0.1` 的极简 HTTP 服务（`Services/AssetServer.cs`）
+  提供，避免各平台对 `file://` 子资源的不同限制。
+- Avalonia 12 迁移修正：`WindowDecorations` 取代 `SystemDecorations`/`ExtendClientAreaChromeHints`，
+  剪贴板 `SetTextAsync` 改为扩展方法，`DoDragDropAsync` 使用按下事件参数，
+  `Watermark` 改为 `PlaceholderText`，`BeginMoveDrag` 参数类型调整。
+
+### 27.2 平台差异
+
+- 凭据：Windows 保留 DPAPI（兼容已有 `password 51:b:` RDP 格式）；Linux/macOS 使用
+  AES-GCM + `credentials.key`（0600）。带 `aes1:` 前缀的密文可在任意平台解密。
+- RDP：Windows `mstsc`；Linux 依次尝试 FreeRDP 系列可执行文件；macOS 交给
+  Microsoft Remote Desktop。RDP 视图右上角显示当前平台客户端名称。
+- 主题：系统深浅色改由 Avalonia `ActualThemeVariant` 判断；DWM 调用仅在 Windows 执行。
+- 键鼠：移除 `user32!GetKeyState`，改用 Avalonia 指针事件中的 `KeyModifiers`。
+- 图标：全部 Segoe MDL2 图标替换为 FluentIcons.Avalonia；协议、文件类型、文件夹折叠等
+  动态图标改为绑定 `FluentIcons.Common.Symbol`。
+
+### 27.3 打包与 CI
+
+- `packaging/linux/build-package.sh`：产出 tar.gz 与 deb，声明 GTK3/WebKitGTK 依赖。
+- `packaging/macos/build-app.sh`：产出 `.app`、zip 与 dmg（未签名），自动生成 icns。
+- `.github/workflows/build-installer.yml` 改为矩阵：Windows（Inno Setup / Portable / ClickOnce）、
+  Linux x64、macOS arm64/x64；tag 构建统一创建 GitHub Release。
+- `publish.ps1`、`build-clickonce.ps1` 更新为 .NET 10 与 Windows TFM。
+
+### 27.4 验证
+
+Windows：两套 TFM 均 0 警告 0 错误；真实应用验证 NativeWebView 初始化、终端页面加载、
+  JS 消息桥、连接失败覆盖层；`dotnet publish -r linux-x64` 与
+  `dotnet publish -r osx-arm64` 交叉发布成功。
+- Linux/macOS：编译与打包脚本已就绪，运行时验收依赖 CI / 真机（见跨平台审计第 6 节）。
+
+---
+
+## 28. 2026-12-05 增补：RDP 标签页内嵌与全屏切换
+
+### 28.1 内嵌会话
+
+- Windows 通过 WinForms `AxHost` 承载系统自带的 RDP ActiveX 控件
+  （`{A0C63C30-F08D-4AB4-907C-34905D770C7D}`，`mstscax.dll`），再用 Avalonia
+  `NativeControlHost` 把 WinForms 面板嵌入标签页；非 Windows 平台保留外部客户端回退。
+- `RdpView` 打开即自动连接（默认标签页内显示），不再先显示设置表单再调用 mstsc。
+  顶部工具栏提供：连接设置、重连、断开、全屏切换；设置表单改为按需展开的抽屉。
+- ActiveX 连接参数：Server / RDPPort / UserName / Domain / DesktopWidth / Height、
+  颜色深度、剪贴板与磁盘重定向、CredSSP、认证级别、SmartSizing；已保存密码通过
+  `IMsTscNonScriptable::ClearTextPassword` 注入（失败时由控件自行提示）。
+- `IMsTscAx::Connected` 是状态码而非布尔值：0=未连接、1=已连接、2=正在建立连接，
+  轮询状态时按此映射更新连接指示与按钮可用性。
+- 全屏按钮调用控件 `FullScreen` 属性，在标签页显示与远程桌面全屏之间切换；
+  全屏时可用远程桌面连接栏的还原按钮返回，控件状态变化会同步按钮图标
+  （FullScreenMaximize / FullScreenMinimize）。
+
+### 28.2 平台差异
+
+- Linux / macOS 没有可嵌入的 RDP 控件，`RdpHost` 为占位实现，`RdpView` 显示
+  “当前平台不支持内嵌远程桌面”，提供「打开外部客户端」按钮（FreeRDP / MRD）。
+- Windows 需要系统注册的 RDP ActiveX 组件；若不可用，内嵌区域会显示错误并保留外部客户端入口。
+
+### 28.3 验证
+
+- Windows 真实应用：ActiveX 宿主创建成功（容器与控件 HWND 均有效），控件按 125% DPI
+  正确铺满标签页；`Connect()` 调用与状态轮询正常，失败连接在 3 秒内从“正在连接”
+  切换到“连接失败”，无异常日志。
+- 已保存密码注入路径执行无异常；全屏切换需在可连接的 RDP 服务器上最终确认。
+- 两套 TFM Debug/Release 构建 0 警告 0 错误；Linux 交叉发布仍成功。
+- 自包含 Windows 包因重新引入 WinForms（RDP ActiveX 宿主）增至约 185 MB，
+  依赖运行时版本仍约 68 MB。
+
+---
+
+## 29. 2026-12-05 修复：全部弹窗使用材质与圆角
+
+### 29.1 问题
+
+- `DialogWindow` 的卡片 `Border` 没有设置 `CornerRadius`，窗口又是无边框透明，
+  导致所有基于它弹出的对话框（新建/编辑会话、设置、密码、主机密钥、更新提示等）
+  都是直角。
+- 对话框只应用了主题变体，没有应用窗口材质；主窗口的 Mica/Acrylic 不会延续到弹窗。
+
+### 29.2 处理
+
+- `DialogWindow` 卡片改为 `CornerRadius=12`、`ClipToBounds=true`，内容（如滚动区域）
+  也被裁剪到圆角内。
+- 新增 `ThemeService.ApplyDialogMaterial(Window, Border)`：
+  - Windows 11 调用 `DWMWA_WINDOW_CORNER_PREFERENCE = ROUND` 让原生窗口圆角；
+  - 根据主窗口当前材质（含设置页实时预览）为弹窗设置 Mica / Mica Alt / Acrylic 背景，
+    并为 DWM 应用对应暗色模式；
+  - 有系统背景时卡片使用半透明 `DialogMaterialFillColorDefaultBrush`（深/浅色主题各自定义），
+    否则回退为不透明的 `CardBackgroundFillColorDefaultBrush`；
+  - 边框同步使用 `DialogMaterialStrokeColorDefaultBrush` / `CardStrokeColorDefaultBrush`。
+- 弹窗在 `Opened`、主题变体变化、以及设置页切换材质预览时重新应用材质，
+  保证“设置里换材质，弹窗也立刻跟随”。
+- 主窗口在首次显示时也显式设置 DWM 圆角。
+- 所有模态窗口都继承 `DialogWindow`（新建/编辑会话、设置、密码、主机密钥、更新提示等），
+  因此统一生效；菜单/上下文菜单仍由 Avalonia Fluent 主题提供圆角样式。
+
+### 29.3 验证
+
+- 两套 TFM 编译 0 警告 0 错误（Windows 输出被正在运行的调试实例占用时，使用
+  `-t:Compile` 验证 Windows TFM）。
+- 由于 VS 调试实例正在运行，弹窗视觉效果需在重新构建/重启后确认；
+  建议重点检查：新建会话、设置、密码、主机密钥四个弹窗的圆角与 Mica/Acrylic 背景。
+
+---
+
+## 30. 2026-12-05 调整：服务器监控面板两列布局
+
+- 监控面板由单列 `StackPanel` 改为 5 行两列 `Grid`：
+  - 第 0 行：CPU（左）｜内存（右）——按需求放在同一行；
+  - 第 1 行：网络（左）｜系统（右）；
+  - 第 2 行：磁盘（跨两列，全宽）；
+  - 第 3 行：Top 进程（跨两列，全宽）；
+  - 第 4 行：更新时间（跨两列居中）。
+- 网速的下载/上传仍保持卡内左右两栏，CPU/内存卡等高拉伸；磁盘与进程列表保持全宽，
+  避免在 440px 默认侧栏里截断挂载点与进程名。
+- 侧栏本身可拖动加宽（最大为内容区 80%），加宽后两列卡片会更舒展。
+- 内存卡的详情与 Swap 从左右对齐改为换行显示，窄列下不再重叠。
+
+---
+
+## 31. 2026-12-05 调整：主题切换为 Semi.Avalonia
+
+- 移除 `Avalonia.Themes.Fluent`，改用 `Semi.Avalonia` 12.1.0.2（要求 Avalonia ≥12.1，
+  当前 12.2.1 兼容）。
+- `App.axaml`：
+  - 增加 `xmlns:semi="https://irihi.tech/semi"`；
+  - `<FluentTheme />` 替换为 `<semi:SemiTheme Locale="zh-CN" />`；
+  - 在深/浅 ThemeDictionaries 中覆盖 `SemiColorPrimary`（浅色 `#005FB8`、深色 `#4CC2FF`），
+    使 Semi 的主按钮、选中态与本应用的强调色一致。
+- 现有自定义 `ControlTheme`（AccentButtonStyle、ToolbarButtonStyle 等）继续基于 Semi
+  提供的隐式 Button/ToggleButton 主题工作；Mica/Acrylic 的 DWM 逻辑保持不变。
+- 注意：Semi 文档明确要求不要在其他主题之后加载 Fluent/Simple，否则会冲突；
+  因此项目内不再引用 `Avalonia.Themes.Fluent`。
+- 验证：两套 TFM 编译 0 警告 0 错误；Release 构建启动成功并保持响应（无主题资源异常）。
+  视觉细节请在重新构建后的实例中确认。

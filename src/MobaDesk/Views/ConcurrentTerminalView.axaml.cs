@@ -1,5 +1,4 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
+using Avalonia.Controls;
 using MobaDesk.Models;
 
 namespace MobaDesk.Views;
@@ -110,7 +109,7 @@ public sealed partial class ConcurrentTerminalView : UserControl, IAsyncDisposab
 
         LayoutGrid.RowSpacing = 6;
         LayoutGrid.ColumnSpacing = 0;
-        RowSplitter.Visibility = Visibility.Collapsed;
+        RowSplitter.IsVisible = false;
 
         LayoutGrid.ColumnDefinitions.Add(new ColumnDefinition
         {
@@ -137,7 +136,7 @@ public sealed partial class ConcurrentTerminalView : UserControl, IAsyncDisposab
         Grid.SetRow(ColumnSplitter, 0);
         Grid.SetColumn(ColumnSplitter, 1);
         Grid.SetRowSpan(ColumnSplitter, rows);
-        ColumnSplitter.Visibility = _panes.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        ColumnSplitter.IsVisible = _panes.Count > 1;
 
         for (var index = 0; index < _panes.Count; index++)
         {
@@ -155,7 +154,7 @@ public sealed partial class ConcurrentTerminalView : UserControl, IAsyncDisposab
     {
         LayoutGrid.RowSpacing = 0;
         LayoutGrid.ColumnSpacing = 0;
-        ColumnSplitter.Visibility = Visibility.Collapsed;
+        ColumnSplitter.IsVisible = false;
 
         LayoutGrid.ColumnDefinitions.Add(new ColumnDefinition
         {
@@ -178,7 +177,7 @@ public sealed partial class ConcurrentTerminalView : UserControl, IAsyncDisposab
         Grid.SetRow(RowSplitter, 1);
         Grid.SetColumn(RowSplitter, 0);
         Grid.SetColumnSpan(RowSplitter, 1);
-        RowSplitter.Visibility = _panes.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        RowSplitter.IsVisible = _panes.Count > 1;
 
         for (var index = 0; index < _panes.Count; index++)
         {
@@ -192,26 +191,26 @@ public sealed partial class ConcurrentTerminalView : UserControl, IAsyncDisposab
 
     private void OnColumnSplitterDragMoved(object? sender, double pointerX)
     {
-        var available = LayoutGrid.ActualWidth - LayoutGrid.Padding.Left - LayoutGrid.Padding.Right - SplitterWidth;
+        var available = LayoutGrid.Bounds.Width - SplitterWidth;
         if (available <= 0 || LayoutGrid.ColumnDefinitions.Count != 3)
         {
             return;
         }
 
-        _leftRatio = Math.Clamp((pointerX - LayoutGrid.Padding.Left - SplitterWidth / 2) / available, 0.2, 0.8);
+        _leftRatio = Math.Clamp((pointerX - SplitterWidth / 2) / available, 0.2, 0.8);
         LayoutGrid.ColumnDefinitions[0].Width = new GridLength(_leftRatio, GridUnitType.Star);
         LayoutGrid.ColumnDefinitions[2].Width = new GridLength(1 - _leftRatio, GridUnitType.Star);
     }
 
     private void OnRowSplitterDragMoved(object? sender, double pointerY)
     {
-        var available = LayoutGrid.ActualHeight - LayoutGrid.Padding.Top - LayoutGrid.Padding.Bottom - SplitterHeight;
+        var available = LayoutGrid.Bounds.Height - SplitterHeight;
         if (available <= 0 || LayoutGrid.RowDefinitions.Count != 3)
         {
             return;
         }
 
-        _topRatio = Math.Clamp((pointerY - LayoutGrid.Padding.Top - SplitterHeight / 2) / available, 0.2, 0.8);
+        _topRatio = Math.Clamp((pointerY - SplitterHeight / 2) / available, 0.2, 0.8);
         LayoutGrid.RowDefinitions[0].Height = new GridLength(_topRatio, GridUnitType.Star);
         LayoutGrid.RowDefinitions[2].Height = new GridLength(1 - _topRatio, GridUnitType.Star);
     }

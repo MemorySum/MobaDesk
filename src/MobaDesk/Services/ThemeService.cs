@@ -1,18 +1,30 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
+using Avalonia.Styling;
 using System.Runtime.InteropServices;
-using Microsoft.UI;
-using Microsoft.UI.Composition.SystemBackdrops;
-using Microsoft.UI.Windowing;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Windows.UI;
 
 namespace MobaDesk.Services;
 
+/// <summary>
+/// Theme and window-material helpers. Avalonia does not expose the WinUI backdrop
+/// controllers, so Mica/Acrylic are reproduced with DWM system backdrops where the
+/// platform allows it and with a tinted background everywhere else.
+/// </summary>
 public static class ThemeService
 {
     private const int DwmUseImmersiveDarkMode = 20;
     private const int DwmUseImmersiveDarkModeLegacy = 19;
+    private const int DwmwaSystemBackdropType = 38;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwcpRound = 2;
+
+    // DWMSBT_* values (Windows 11 22H2+).
+    private const int DwmSbtNone = 1;
+    private const int DwmSbtMainWindow = 2;      // Mica
+    private const int DwmSbtTransientWindow = 3; // Acrylic
+    private const int DwmSbtTabbedWindow = 4;    // Mica Alt
 
     public static bool IsDarkEffective(string theme)
     {
@@ -24,63 +36,68 @@ public static class ThemeService
         };
     }
 
-    public static ElementTheme ToElementTheme(string theme) => theme switch
+    public static ThemeVariant ToThemeVariant(string theme) => theme switch
     {
-        "Dark" => ElementTheme.Dark,
-        "Light" => ElementTheme.Light,
-        _ => ElementTheme.Default
+        "Dark" => ThemeVariant.Dark,
+        "Light" => ThemeVariant.Light,
+        _ => ThemeVariant.Default
     };
 
-    public static void ApplyTheme(Window window, FrameworkElement root, string theme)
+    public static void ApplyTheme(Window window, string theme)
     {
         var isDark = IsDarkEffective(theme);
-        root.RequestedTheme = ToElementTheme(theme);
+        window.RequestedThemeVariant = ToThemeVariant(theme);
         ApplyDwmDarkMode(window, isDark);
-        ApplyCaptionButtonColors(window, isDark);
+        ApplyWindowCorners(window);
     }
 
     /// <summary>
     /// Applies the requested backdrop. Returns false when the material is unavailable
     /// and the app falls back to a solid background.
     /// </summary>
-    public static bool ApplyMaterial(Window window, Panel root, string material, bool isDark)
+    public static bool ApplyMaterial(Window window, Control root, string material, bool isDark)
     {
-        SystemBackdrop? backdrop = null;
-        try
+        var kind = material switch
         {
-            backdrop = material switch
-            {
-                "Mica" when MicaController.IsSupported() => new MicaBackdrop { Kind = MicaKind.Base },
-                "MicaAlt" when MicaController.IsSupported() => new MicaBackdrop { Kind = MicaKind.BaseAlt },
-                "Acrylic" when DesktopAcrylicController.IsSupported() => new DesktopAcrylicBackdrop(),
-                _ => null
-            };
-        }
-        catch (Exception ex)
+            "Mica" => DwmSbtMainWindow,
+            "MicaAlt" => DwmSbtTabbedWindow,
+            "Acrylic" => DwmSbtTransientWindow,
+            _ => DwmSbtNone
+        };
+
+        var supported = kind != DwmSbtNone && TrySetSystemBackdrop(window, kind);
+        if (!supported && kind != DwmSbtNone)
         {
-            Log.Warn($"Backdrop '{material}' unavailable: {ex.Message}");
-            backdrop = null;
+            // Don't leave a previously applied backdrop behind when a material is unavailable.
+            TrySetSystemBackdrop(window, DwmSbtNone);
         }
 
-        var previous = window.SystemBackdrop;
-        window.SystemBackdrop = backdrop;
-        if (!ReferenceEquals(previous, backdrop))
+        // The Fluent theme paints Window.Background with an opaque brush, which hides the
+        // DWM backdrop completely. Make the window transparent while a backdrop is active
+        // and hand the background back to the theme for pure-solid mode.
+        if (supported)
         {
-            try
-            {
-                (previous as IDisposable)?.Dispose();
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"Failed to dispose previous backdrop: {ex.Message}");
-            }
+            window.Background = Brushes.Transparent;
+        }
+        else
+        {
+            window.ClearValue(TemplatedControl.BackgroundProperty);
         }
 
-        root.Background = backdrop == null
-            ? SolidFallback(isDark)
-            : MaterialTint(material, isDark);
+        IBrush background = supported
+            ? (material == "MicaAlt" ? MaterialTint(material, isDark) : Brushes.Transparent)
+            : (material == "Acrylic" ? MaterialTint(material, isDark) : SolidFallback(isDark));
 
-        return backdrop != null || material == "Solid";
+        if (root is Panel panel)
+        {
+            panel.Background = background;
+        }
+        else if (root is Border border)
+        {
+            border.Background = background;
+        }
+
+        return supported || material == "Solid";
     }
 
     /// <summary>
@@ -102,58 +119,146 @@ public static class ThemeService
     private static Brush SolidFallback(bool isDark) =>
         new SolidColorBrush(isDark ? Color.FromArgb(255, 32, 32, 32) : Color.FromArgb(255, 243, 243, 243));
 
-    public static void ApplyDialogTheme(ContentDialog dialog)
+    public static void ApplyDialogTheme(Window dialog)
     {
-        dialog.RequestedTheme = App.Shell?.CurrentElementTheme ?? ElementTheme.Default;
+        dialog.RequestedThemeVariant = App.Shell?.RequestedThemeVariant ?? ThemeVariant.Default;
+    }
+
+    /// <summary>
+    /// Applies the current window material and rounded corners to a modal dialog. The dialog
+    /// card switches to a translucent fill when a DWM backdrop is available, and stays opaque
+    /// with the theme card brush otherwise.
+    /// </summary>
+    public static void ApplyDialogMaterial(Window dialog, Border card)
+    {
+        var material = App.Shell?.CurrentMaterial ?? App.Settings.Material;
+        var isDark = dialog.ActualThemeVariant == ThemeVariant.Dark;
+        var supported = false;
+
+        if (OperatingSystem.IsWindows())
+        {
+            ApplyDwmDarkMode(dialog, isDark);
+            ApplyWindowCorners(dialog);
+            supported = material switch
+            {
+                "Mica" => TrySetSystemBackdrop(dialog, DwmSbtMainWindow),
+                "MicaAlt" => TrySetSystemBackdrop(dialog, DwmSbtTabbedWindow),
+                "Acrylic" => TrySetSystemBackdrop(dialog, DwmSbtTransientWindow),
+                _ => false
+            };
+        }
+
+        // Let the rounded card be the only visible surface; the window itself stays transparent.
+        dialog.Background = Brushes.Transparent;
+        card.SetResourceReference(
+            Border.BackgroundProperty,
+            supported ? "DialogMaterialFillColorDefaultBrush" : "CardBackgroundFillColorDefaultBrush");
+        card.SetResourceReference(
+            Border.BorderBrushProperty,
+            supported ? "DialogMaterialStrokeColorDefaultBrush" : "CardStrokeColorDefaultBrush");
+    }
+
+    /// <summary>Rounds the native window corners on Windows 11.</summary>
+    public static void ApplyWindowCorners(Window window)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            var hwnd = HandleOf(window);
+            if (hwnd == IntPtr.Zero)
+            {
+                return;
+            }
+
+            var preference = DwmwcpRound;
+            DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref preference, sizeof(int));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Failed to round window corners: {ex.Message}");
+        }
     }
 
     private static bool IsSystemDark()
     {
         try
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            var value = key?.GetValue("AppsUseLightTheme");
-            return value is int intValue && intValue == 0;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+            // Avalonia resolves the platform theme on Windows, macOS and Linux (GTK/portal),
+            // so no per-OS registry/defaults probing is required.
+            var actual = Application.Current?.ActualThemeVariant;
+            if (actual == ThemeVariant.Dark)
+            {
+                return true;
+            }
 
-    private static void ApplyCaptionButtonColors(Window window, bool isDark)
-    {
-        try
-        {
-            var titleBar = window.AppWindow.TitleBar;
-            var foreground = isDark ? Colors.White : Color.FromArgb(255, 28, 28, 28);
-            var inactive = isDark ? Color.FromArgb(255, 160, 160, 160) : Color.FromArgb(255, 120, 120, 120);
-
-            titleBar.ButtonBackgroundColor = Colors.Transparent;
-            titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-            titleBar.ButtonForegroundColor = foreground;
-            titleBar.ButtonInactiveForegroundColor = inactive;
-            titleBar.ButtonHoverForegroundColor = foreground;
-            titleBar.ButtonPressedForegroundColor = foreground;
-            titleBar.ButtonHoverBackgroundColor = isDark
-                ? Color.FromArgb(40, 255, 255, 255)
-                : Color.FromArgb(24, 0, 0, 0);
-            titleBar.ButtonPressedBackgroundColor = isDark
-                ? Color.FromArgb(70, 255, 255, 255)
-                : Color.FromArgb(40, 0, 0, 0);
+            if (actual == ThemeVariant.Light)
+            {
+                return false;
+            }
         }
         catch (Exception ex)
         {
-            Log.Warn($"Failed to set caption button colors: {ex.Message}");
+            Log.Warn($"Failed to read the system theme: {ex.Message}");
+        }
+
+        return false;
+    }
+
+    private static IntPtr HandleOf(Window window) =>
+        window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+
+    private static bool TrySetSystemBackdrop(Window window, int kind)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
+        try
+        {
+            var hwnd = HandleOf(window);
+            if (hwnd == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            // The backdrop is drawn by DWM behind the client area. Extending the frame over
+            // the whole client area lets it show through Avalonia's transparent content;
+            // solid mode resets the margins so the frame behaves normally again.
+            var margins = kind == DwmSbtNone
+                ? default
+                : new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            DwmExtendFrameIntoClientArea(hwnd, ref margins);
+
+            var value = kind;
+            return DwmSetWindowAttribute(hwnd, DwmwaSystemBackdropType, ref value, sizeof(int)) == 0;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"System backdrop unavailable: {ex.Message}");
+            return false;
         }
     }
 
     private static void ApplyDwmDarkMode(Window window, bool isDark)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         try
         {
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+            var hwnd = HandleOf(window);
+            if (hwnd == IntPtr.Zero)
+            {
+                return;
+            }
+
             var value = isDark ? 1 : 0;
             if (DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkMode, ref value, sizeof(int)) != 0)
             {
@@ -166,6 +271,18 @@ public static class ThemeService
         }
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Margins
+    {
+        public int Left;
+        public int Right;
+        public int Top;
+        public int Bottom;
+    }
+
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 }

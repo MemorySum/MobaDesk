@@ -1,9 +1,8 @@
-using Microsoft.UI.Input;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Windows.UI;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace MobaDesk.Controls;
 
@@ -16,7 +15,7 @@ public sealed class HorizontalResizeHandle : Grid
     {
         Height = 8;
         Background = new SolidColorBrush(Color.FromArgb(16, 0, 0, 0));
-        ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth);
+        Cursor = new Cursor(StandardCursorType.SizeNorthSouth);
 
         Children.Add(new Border
         {
@@ -29,13 +28,13 @@ public sealed class HorizontalResizeHandle : Grid
         PointerPressed += OnPointerPressed;
         PointerMoved += OnPointerMoved;
         PointerReleased += OnPointerReleased;
-        PointerCaptureLost += OnPointerCaptureLost;
+        PointerCaptureLost += (_, _) => _dragging = false;
     }
 
-    /// <summary>Raised with the pointer Y relative to the handle's parent while dragging.</summary>
+    /// <summary>Raised with the pointer y relative to the handle's parent while dragging.</summary>
     public event EventHandler<double>? DragMoved;
 
-    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
@@ -43,23 +42,23 @@ public sealed class HorizontalResizeHandle : Grid
         }
 
         _dragging = true;
-        CapturePointer(e.Pointer);
+        e.Pointer.Capture(this);
         e.Handled = true;
     }
 
-    private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
+    private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
         if (!_dragging)
         {
             return;
         }
 
-        var parent = Parent as UIElement ?? this;
-        DragMoved?.Invoke(this, e.GetCurrentPoint(parent).Position.Y);
+        var parent = this.GetVisualParent() ?? this;
+        DragMoved?.Invoke(this, e.GetPosition(parent).Y);
         e.Handled = true;
     }
 
-    private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (!_dragging)
         {
@@ -67,9 +66,7 @@ public sealed class HorizontalResizeHandle : Grid
         }
 
         _dragging = false;
-        ReleasePointerCapture(e.Pointer);
+        e.Pointer.Capture(null);
         e.Handled = true;
     }
-
-    private void OnPointerCaptureLost(object sender, PointerRoutedEventArgs e) => _dragging = false;
 }

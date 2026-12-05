@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dialogs:DialogWindow
+    x:Class="MobaDesk.Dialogs.SettingsDialog"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:fi="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
+    xmlns:sym="clr-namespace:FluentIcons.Common;assembly=FluentIcons.Common"
+    xmlns:controls="using:MobaDesk.Controls"
+    xmlns:dialogs="using:MobaDesk.Dialogs"
+    xmlns:loc="using:MobaDesk.Ui">
+
+    <dialogs:DialogWindow.DialogBody>
+        <Grid Width="820" Height="500" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="210" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+
+            <Border Background="{DynamicResource LayerFillColorDefaultBrush}" CornerRadius="8" Padding="6">
+                <ListBox x:Name="CategoryList" SelectedIndex="0">
+                    <ListBox.ItemContainerTheme>
+                        <ControlTheme TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="MinHeight" Value="40" />
+                            <Setter Property="Padding" Value="10,6" />
+                            <Setter Property="Margin" Value="0,1" />
+                            <Setter Property="CornerRadius" Value="6" />
+                        </ControlTheme>
+                    </ListBox.ItemContainerTheme>
+
+                    <ListBoxItem Tag="Appearance">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <fi:SymbolIcon FontSize="15" Symbol="{x:Static sym:Symbol.Color}" />
+                            <TextBlock loc:Loc.Key="Settings.Category.Appearance" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ListBoxItem>
+
+                    <ListBoxItem Tag="Terminal">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <fi:SymbolIcon FontSize="15" Symbol="{x:Static sym:Symbol.Prompt}" />
+                            <TextBlock loc:Loc.Key="Settings.Category.Terminal" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ListBoxItem>
+
+                    <ListBoxItem Tag="Connections">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <fi:SymbolIcon FontSize="15" Symbol="{x:Static sym:Symbol.Globe}" />
+                            <TextBlock loc:Loc.Key="Settings.Category.Connections" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ListBoxItem>
+
+                    <ListBoxItem Tag="General">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <fi:SymbolIcon FontSize="15" Symbol="{x:Static sym:Symbol.Settings}" />
+                            <TextBlock loc:Loc.Key="Settings.Category.General" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ListBoxItem>
+
+                    <ListBoxItem Tag="About">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <fi:SymbolIcon FontSize="15" Symbol="{x:Static sym:Symbol.Info}" />
+                            <TextBlock loc:Loc.Key="Settings.Category.About" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ListBoxItem>
+                </ListBox>
+            </Border>
+
+
+            <Grid Grid.Column="1">
+                <ScrollViewer x:Name="AppearancePanel" VerticalScrollBarVisibility="Auto">
+                    <Border Padding="2,2,12,8">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="3">
+                            <TextBlock loc:Loc.Key="Settings.Category.Appearance" FontSize="22"
+                                       FontWeight="SemiBold" />
+                            <TextBlock loc:Loc.Key="Settings.Category.AppearanceHint" FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock loc:Loc.Key="Settings.ThemeHeader" />
+                            <ComboBox x:Name="ThemeCombo" HorizontalAlignment="Stretch">
+                                <ComboBoxItem loc:Loc.Key="Theme.System" Tag="System" />
+                                <ComboBoxItem loc:Loc.Key="Theme.Dark" Tag="Dark" />
+                                <ComboBoxItem loc:Loc.Key="Theme.Light" Tag="Light" />
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock loc:Loc.Key="Settings.MaterialHeader" />
+                            <ComboBox x:Name="MaterialCombo" HorizontalAlignment="Stretch">
+                                <ComboBoxItem loc:Loc.Key="Material.Mica" Tag="Mica" />
+                                <ComboBoxItem loc:Loc.Key="Material.MicaAlt" Tag="MicaAlt" />
+                                <ComboBoxItem loc:Loc.Key="Material.Acrylic" Tag="Acrylic" />
+                                <ComboBoxItem loc:Loc.Key="Material.Solid" Tag="Solid" />
+                            </ComboBox>
+                        </StackPanel>
+
+                        <controls:InfoBar x:Name="MaterialInfoBar" Severity="Warning" IsOpen="False"
+                                 IsClosable="True" />
+
+                        <StackPanel Spacing="4">
+                            <TextBlock loc:Loc.Key="Settings.InterfaceModeHeader" />
+                            <ComboBox x:Name="InterfaceModeCombo" HorizontalAlignment="Stretch">
+                                <ComboBoxItem loc:Loc.Key="InterfaceMode.Elegant" Tag="Elegant" />
+                                <ComboBoxItem loc:Loc.Key="InterfaceMode.Simple" Tag="Simple" />
+                            </ComboBox>
+                        </StackPanel>
+
+                        <TextBlock loc:Loc.Key="Settings.InterfaceModeHint" FontSize="11"
+                                   TextWrapping="Wrap" Margin="0,-6,0,0"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="TerminalPanel" IsVisible="False"
+                              VerticalScrollBarVisibility="Auto">
+                    <Border Padding="2,2,12,8">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="3">
+                            <TextBlock loc:Loc.Key="Settings.Category.Terminal" FontSize="22"
+                                       FontWeight="SemiBold" />
+                            <TextBlock loc:Loc.Key="Settings.Category.TerminalHint" FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="4">
+                                <TextBlock loc:Loc.Key="Settings.FontSize" />
+                                <NumericUpDown x:Name="FontSizeBox" Minimum="9" Maximum="32"
+                                               ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" Grid.Column="1">
+                                <TextBlock loc:Loc.Key="Settings.Scrollback" />
+                                <NumericUpDown x:Name="ScrollbackBox" Minimum="1000" Maximum="100000"
+                                               Increment="1000" ShowButtonSpinner="False"
+                                               HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="ConnectionsPanel" IsVisible="False"
+                              VerticalScrollBarVisibility="Auto">
+                    <Border Padding="2,2,12,8">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="3">
+                            <TextBlock loc:Loc.Key="Settings.Category.Connections" FontSize="22"
+                                       FontWeight="SemiBold" />
+                            <TextBlock loc:Loc.Key="Settings.Category.ConnectionsHint" FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="4">
+                                <TextBlock loc:Loc.Key="Settings.Interval" />
+                                <NumericUpDown x:Name="MonitorIntervalBox" Minimum="1" Maximum="60"
+                                               ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" Grid.Column="1">
+                                <TextBlock loc:Loc.Key="Settings.Timeout" />
+                                <NumericUpDown x:Name="ConnectionTimeoutBox" Minimum="5" Maximum="120"
+                                               ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="GeneralPanel" IsVisible="False"
+                              VerticalScrollBarVisibility="Auto">
+                    <Border Padding="2,2,12,8">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="3">
+                            <TextBlock loc:Loc.Key="Settings.Category.General" FontSize="22"
+                                       FontWeight="SemiBold" />
+                            <TextBlock loc:Loc.Key="Settings.Category.GeneralHint" FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="4">
+                            <TextBlock loc:Loc.Key="Settings.LanguageHeader" />
+                            <ComboBox x:Name="LanguageCombo" HorizontalAlignment="Stretch">
+                                <ComboBoxItem loc:Loc.Key="Language.Chinese" Tag="zh-CN" />
+                                <ComboBoxItem loc:Loc.Key="Language.English" Tag="en-US" />
+                            </ComboBox>
+                        </StackPanel>
+
+                        <CheckBox x:Name="CopyOnSelectCheck" loc:Loc.Key="Settings.CopyOnSelect" />
+
+                        <TextBlock loc:Loc.Key="Settings.ApplyInstantHint" FontSize="11"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                    </StackPanel>
+                    </Border>
+                </ScrollViewer>
+
+                <ScrollViewer x:Name="AboutPanel" IsVisible="False"
+                              VerticalScrollBarVisibility="Auto">
+                    <Border Padding="2,2,12,8">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="3">
+                            <TextBlock loc:Loc.Key="Settings.Category.About" FontSize="22"
+                                       FontWeight="SemiBold" />
+                            <TextBlock loc:Loc.Key="Settings.Category.AboutHint" FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <Border Width="56" Height="56" CornerRadius="16">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#38BDF8" Offset="0" />
+                                        <GradientStop Color="#2563EB" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <TextBlock Text="M" Foreground="White" FontWeight="Bold" FontSize="24"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="MobaDesk" FontSize="20" FontWeight="SemiBold" />
+                                <TextBlock x:Name="AboutVersionText" FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <TextBlock loc:Loc.Key="About.Tagline" TextWrapping="Wrap" FontSize="13"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+
+                        <Border Theme="{StaticResource CardBorderStyle}">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <fi:SymbolIcon FontSize="13" Foreground="{StaticResource BrandBlueBrush}" Symbol="{x:Static sym:Symbol.Info}" />
+                                    <TextBlock loc:Loc.Key="Empty.Why" FontWeight="SemiBold" FontSize="13" />
+                                </StackPanel>
+                                <TextBlock loc:Loc.Key="About.Features" TextWrapping="Wrap" FontSize="12"
+                                           LineHeight="20"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Theme="{StaticResource CardBorderStyle}">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <fi:SymbolIcon FontSize="13" Foreground="{StaticResource BrandBlueBrush}" Symbol="{x:Static sym:Symbol.ArrowSync}" />
+                                    <TextBlock loc:Loc.Key="Update.Section" FontWeight="SemiBold" FontSize="13" />
+                                </StackPanel>
+
+                                <TextBlock loc:Loc.Key="Update.SourceHint" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+
+                                <CheckBox x:Name="AutoUpdateCheck" loc:Loc.Key="Update.AutoCheck" />
+
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button x:Name="CheckUpdateButton" Click="OnCheckUpdateClick"
+                                            loc:Loc.Key="Update.Check" />
+                                    <Button x:Name="InstallUpdateButton" Click="OnInstallUpdateClick"
+                                            IsVisible="False" Theme="{StaticResource AccentButtonStyle}"
+                                            loc:Loc.Key="Update.DownloadAndInstall" />
+                                </StackPanel>
+
+                                <TextBlock x:Name="UpdateStatusText" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </dialogs:DialogWindow.DialogBody>
+</dialogs:DialogWindow>

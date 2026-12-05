@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="MobaDesk.Views.RdpView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:fi="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
+    xmlns:sym="clr-namespace:FluentIcons.Common;assembly=FluentIcons.Common"
+    xmlns:controls="using:MobaDesk.Controls"
+    xmlns:loc="using:MobaDesk.Ui">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
+        <Border Grid.Row="0" Padding="12,6" BorderThickness="0,0,0,1"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Background="{DynamicResource LayerFillColorDefaultBrush}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Border Width="30" Height="30" CornerRadius="8" Background="#34D399">
+                        <fi:SymbolIcon FontSize="15" Foreground="#052E1B"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Symbol="{x:Static sym:Symbol.Desktop}" />
+                    </Border>
+                    <StackPanel Spacing="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="TitleText" FontSize="13" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock x:Name="StatusText" FontSize="11"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock x:Name="ClientNameText" FontSize="10"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                    <Button x:Name="SettingsButton" Theme="{StaticResource ToolbarButtonStyle}"
+                            Click="OnToggleSettingsClick" loc:Loc.ToolTip="Rdp.Toolbar.Settings">
+                        <fi:SymbolIcon FontSize="14" Symbol="{x:Static sym:Symbol.Settings}" />
+                    </Button>
+                    <Button x:Name="ReconnectButton" Theme="{StaticResource ToolbarButtonStyle}"
+                            Click="OnReconnectClick" loc:Loc.ToolTip="Rdp.Toolbar.Reconnect">
+                        <fi:SymbolIcon FontSize="14" Symbol="{x:Static sym:Symbol.ArrowClockwise}" />
+                    </Button>
+                    <Button x:Name="DisconnectButton" Theme="{StaticResource ToolbarButtonStyle}"
+                            Click="OnDisconnectClick" loc:Loc.ToolTip="Rdp.Toolbar.Disconnect">
+                        <fi:SymbolIcon FontSize="14" Symbol="{x:Static sym:Symbol.Dismiss}" />
+                    </Button>
+                    <Button x:Name="FullScreenButton" Theme="{StaticResource ToolbarButtonStyle}"
+                            Click="OnFullScreenClick" loc:Loc.ToolTip="Rdp.Toolbar.FullScreen">
+                        <fi:SymbolIcon x:Name="FullScreenIcon" FontSize="14"
+                                       Symbol="{x:Static sym:Symbol.FullScreenMaximize}" />
+                    </Button>
+                    <Button x:Name="ExternalButton" Theme="{StaticResource ToolbarButtonStyle}"
+                            Click="OnExternalClick" loc:Loc.ToolTip="Rdp.OpenExternal" IsVisible="False">
+                        <fi:SymbolIcon FontSize="14" Symbol="{x:Static sym:Symbol.Open}" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <controls:InfoBar x:Name="StatusInfoBar" Grid.Row="1" Margin="8,4" IsOpen="False"
+                          IsClosable="True" Severity="Success" />
+
+        <Border x:Name="SettingsPanel" Grid.Row="2" IsVisible="False" Margin="8,4"
+                Theme="{StaticResource CardBorderStyle}">
+            <StackPanel Spacing="10">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Common.Host" />
+                        <TextBox x:Name="HostBox" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Grid.Column="1">
+                        <TextBlock loc:Loc.Key="Common.Port" />
+                        <NumericUpDown x:Name="PortBox" Minimum="1" Maximum="65535"
+                                       ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Common.Username" />
+                        <TextBox x:Name="UserBox" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Grid.Column="1">
+                        <TextBlock loc:Loc.Key="Common.Domain" />
+                        <TextBox x:Name="DomainBox" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Common.Password" />
+                        <TextBox x:Name="PasswordInput" PasswordChar="&#x2022;"
+                                 loc:Loc.Placeholder="Rdp.PasswordPlaceholder" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Grid.Column="1">
+                        <TextBlock loc:Loc.Key="Rdp.Width" />
+                        <NumericUpDown x:Name="WidthBox" Minimum="640" Maximum="7680"
+                                       ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Rdp.Height" />
+                        <NumericUpDown x:Name="HeightBox" Minimum="480" Maximum="4320"
+                                       ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Grid.Column="1" VerticalAlignment="Bottom">
+                        <CheckBox x:Name="DrivesCheck" loc:Loc.Key="Rdp.Drives" />
+                        <CheckBox x:Name="ClipboardCheck" loc:Loc.Key="Rdp.Clipboard" />
+                    </StackPanel>
+                </Grid>
+
+                <CheckBox x:Name="SavePasswordCheck" loc:Loc.Key="Rdp.Remember" IsChecked="True" />
+
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button x:Name="ApplyButton" loc:Loc.Key="Rdp.ApplyReconnect"
+                            Theme="{StaticResource AccentButtonStyle}" Padding="16,7" Click="OnApplyClick" />
+                    <Button loc:Loc.Key="Rdp.Save" Padding="14,7" Click="OnSaveClick" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="3">
+            <controls:RdpHost x:Name="SessionHost" />
+
+            <Border x:Name="FallbackPanel" IsVisible="False"
+                    Background="{DynamicResource LayerFillColorDefaultBrush}">
+                <StackPanel MaxWidth="480" Spacing="12" HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                    <fi:SymbolIcon FontSize="34" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Symbol="{x:Static sym:Symbol.Desktop}" />
+                    <TextBlock x:Name="FallbackTitle" FontSize="18" FontWeight="SemiBold"
+                               TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock x:Name="FallbackText" FontSize="12" TextAlignment="Center"
+                               TextWrapping="Wrap" LineHeight="20"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <Button x:Name="FallbackLaunchButton" loc:Loc.Key="Rdp.OpenExternal"
+                            Theme="{StaticResource AccentButtonStyle}" Padding="16,7"
+                            HorizontalAlignment="Center" Click="OnExternalClick" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

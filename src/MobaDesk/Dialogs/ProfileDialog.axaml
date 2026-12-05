@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dialogs:DialogWindow
+    x:Class="MobaDesk.Dialogs.ProfileDialog"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MobaDesk.Controls"
+    xmlns:dialogs="using:MobaDesk.Dialogs"
+    xmlns:loc="using:MobaDesk.Ui">
+
+    <dialogs:DialogWindow.DialogBody>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="560">
+            <StackPanel Spacing="12" Width="470">
+                <controls:InfoBar x:Name="ErrorBar" Severity="Error" IsOpen="False" IsClosable="False" />
+
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Common.Name" />
+                        <TextBox x:Name="NameBox" loc:Loc.Placeholder="Profile.NamePlaceholder" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Grid.Column="1">
+                        <TextBlock loc:Loc.Key="Common.Group" />
+                        <TextBox x:Name="GroupBox" loc:Loc.Placeholder="Profile.GroupPlaceholder" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Profile.ProtocolHeader" />
+                        <ComboBox x:Name="ProtocolCombo" HorizontalAlignment="Stretch">
+                            <ComboBoxItem loc:Loc.Key="Protocol.SSH" />
+                            <ComboBoxItem loc:Loc.Key="Protocol.SFTP" />
+                            <ComboBoxItem loc:Loc.Key="Protocol.FTP" />
+                            <ComboBoxItem loc:Loc.Key="Protocol.RDP" />
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Spacing="4" Grid.Column="1">
+                        <TextBlock loc:Loc.Key="Profile.ColorHeader" />
+                        <ComboBox x:Name="ColorCombo" HorizontalAlignment="Stretch">
+                            <ComboBoxItem loc:Loc.Key="Color.Sky" Tag="#38BDF8" />
+                            <ComboBoxItem loc:Loc.Key="Color.Purple" Tag="#A78BFA" />
+                            <ComboBoxItem loc:Loc.Key="Color.Amber" Tag="#FBBF24" />
+                            <ComboBoxItem loc:Loc.Key="Color.Green" Tag="#34D399" />
+                            <ComboBoxItem loc:Loc.Key="Color.Red" Tag="#F87171" />
+                            <ComboBoxItem loc:Loc.Key="Color.Cyan" Tag="#22D3EE" />
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Common.Host" />
+                        <TextBox x:Name="HostBox" loc:Loc.Placeholder="Profile.HostPlaceholder" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" Grid.Column="1">
+                        <TextBlock loc:Loc.Key="Common.Port" />
+                        <NumericUpDown x:Name="PortBox" Minimum="1" Maximum="65535"
+                                       ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="4">
+                    <TextBlock loc:Loc.Key="Common.Username" />
+                    <TextBox x:Name="UserBox" PlaceholderText="root" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock loc:Loc.Key="Profile.AuthHeader" />
+                    <ComboBox x:Name="AuthCombo" HorizontalAlignment="Stretch">
+                        <ComboBoxItem loc:Loc.Key="Auth.Password" />
+                        <ComboBoxItem loc:Loc.Key="Auth.PrivateKey" />
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock loc:Loc.Key="Common.Password" />
+                    <TextBox x:Name="PasswordInput" PasswordChar="&#x2022;"
+                             loc:Loc.Placeholder="Profile.PasswordPlaceholder" />
+                </StackPanel>
+                <CheckBox x:Name="SavePasswordCheck" loc:Loc.Key="Profile.Remember" IsChecked="True" />
+
+                <StackPanel x:Name="KeyPanel" Spacing="8">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4">
+                            <TextBlock loc:Loc.Key="Profile.KeyHeader" />
+                            <TextBox x:Name="KeyPathBox" loc:Loc.Placeholder="Profile.KeyPlaceholder" />
+                        </StackPanel>
+                        <Button x:Name="BrowseKeyButton" Grid.Column="1" loc:Loc.Key="Common.Browse"
+                                VerticalAlignment="Bottom" Click="OnBrowseKeyClick" />
+                    </Grid>
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Profile.PassphraseHeader" />
+                        <TextBox x:Name="PassphraseInput" PasswordChar="&#x2022;"
+                                 loc:Loc.Placeholder="Profile.PassphrasePlaceholder" />
+                    </StackPanel>
+                </StackPanel>
+
+                <CheckBox x:Name="UseTlsCheck" loc:Loc.Key="Profile.UseTls" />
+
+                <StackPanel x:Name="RdpPanel" Spacing="10">
+                    <TextBlock loc:Loc.Key="Profile.RdpOptions" FontWeight="SemiBold" />
+                    <StackPanel Spacing="4">
+                        <TextBlock loc:Loc.Key="Common.Domain" />
+                        <TextBox x:Name="DomainBox" />
+                    </StackPanel>
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="4">
+                            <TextBlock loc:Loc.Key="Profile.Width" />
+                            <NumericUpDown x:Name="RdpWidthBox" Minimum="640" Maximum="7680"
+                                           ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                        <StackPanel Spacing="4" Grid.Column="1">
+                            <TextBlock loc:Loc.Key="Profile.Height" />
+                            <NumericUpDown x:Name="RdpHeightBox" Minimum="480" Maximum="4320"
+                                           ShowButtonSpinner="False" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+                    <CheckBox x:Name="RedirectDrivesCheck" loc:Loc.Key="Profile.RedirectDrives" />
+                    <CheckBox x:Name="RedirectClipboardCheck" loc:Loc.Key="Profile.RedirectClipboard" />
+                </StackPanel>
+
+                <TextBlock loc:Loc.Key="Profile.Disclaimer" FontSize="11" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </ScrollViewer>
+    </dialogs:DialogWindow.DialogBody>
+
+    <dialogs:DialogWindow.FooterContent>
+        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Button x:Name="TestConnectionButton" loc:Loc.Key="Profile.TestConnection"
+                    loc:Loc.ToolTip="Profile.TestConnectionTip" Click="OnTestConnectionClick" />
+            <TextBlock x:Name="TestConnectionText" VerticalAlignment="Center" FontSize="12"
+                       MaxWidth="320" TextWrapping="Wrap" />
+        </StackPanel>
+    </dialogs:DialogWindow.FooterContent>
+</dialogs:DialogWindow>

@@ -1,11 +1,12 @@
-using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using MobaDesk.Ui;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using FluentIcons.Common;
+using MobaDesk.Controls;
 using MobaDesk.Models;
 using MobaDesk.Services;
-using Windows.UI;
+using MobaDesk.Ui;
 
 namespace MobaDesk.Views;
 
@@ -14,7 +15,7 @@ public sealed partial class MonitorView : UserControl, IAsyncDisposable
     private readonly ConnectionProfile _profile;
     private readonly SshCredentials _credentials;
     private readonly MonitorService _service = new();
-    private readonly DispatcherQueueTimer _timer;
+    private readonly DispatcherTimer _timer;
 
     private bool _started;
     private bool _polling;
@@ -34,8 +35,10 @@ public sealed partial class MonitorView : UserControl, IAsyncDisposable
         Loc.Register(this);
         Localization.LanguageChanged += OnLanguageChanged;
 
-        _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _timer.Interval = TimeSpan.FromSeconds(App.Settings.MonitorIntervalSeconds);
+        _timer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(App.Settings.MonitorIntervalSeconds)
+        };
         _timer.Tick += async (_, _) => await PollAsync();
     }
 
@@ -189,27 +192,27 @@ public sealed partial class MonitorView : UserControl, IAsyncDisposable
         });
     }
 
-    private void OnPauseClick(object sender, RoutedEventArgs e)
+    private void OnPauseClick(object? sender, RoutedEventArgs e)
     {
         _paused = !_paused;
         if (_paused)
         {
             _timer.Stop();
-            PauseIcon.Glyph = "\uE768";
-            ToolTipService.SetToolTip(PauseButton, Localization.T("Monitor.ResumeTooltip"));
+            PauseIcon.Symbol = Symbol.Play;
+            ToolTip.SetTip(PauseButton, Localization.T("Monitor.ResumeTooltip"));
             SetStatus("Monitor.Paused", StatusKind.Idle);
         }
         else
         {
             _timer.Start();
-            PauseIcon.Glyph = "\uE769";
-            ToolTipService.SetToolTip(PauseButton, Localization.T("Monitor.PauseTooltip"));
+            PauseIcon.Symbol = Symbol.Pause;
+            ToolTip.SetTip(PauseButton, Localization.T("Monitor.PauseTooltip"));
             SetStatus("Monitor.Active", StatusKind.Success);
             _ = PollAsync();
         }
     }
 
-    private async void OnRefreshClick(object sender, RoutedEventArgs e) => await PollAsync();
+    private async void OnRefreshClick(object? sender, RoutedEventArgs e) => await PollAsync();
 
     public async ValueTask DisposeAsync()
     {

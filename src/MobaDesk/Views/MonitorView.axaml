@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <UserControl
     x:Class="MobaDesk.Views.MonitorView"
-    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:fi="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
+    xmlns:sym="clr-namespace:FluentIcons.Common;assembly=FluentIcons.Common"
     xmlns:controls="using:MobaDesk.Controls"
     xmlns:models="using:MobaDesk.Models"
     xmlns:loc="using:MobaDesk.Ui">
 
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid Background="{DynamicResource ApplicationPageBackgroundThemeBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Padding="12,7" ColumnSpacing="8" Background="{ThemeResource LayerFillColorDefaultBrush}">
+        <Border Padding="12,7" Background="{DynamicResource LayerFillColorDefaultBrush}">
+        <Grid ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -24,58 +27,67 @@
                 <TextBlock x:Name="StatusLabel" loc:Loc.Key="Monitor.Title" FontSize="12"
                            FontWeight="SemiBold" />
                 <TextBlock x:Name="HostLabel" FontSize="11" VerticalAlignment="Center"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
-                <Button x:Name="RefreshButton" Style="{StaticResource ToolbarButtonStyle}" Click="OnRefreshClick"
+                <Button x:Name="RefreshButton" Theme="{StaticResource ToolbarButtonStyle}" Click="OnRefreshClick"
                         loc:Loc.ToolTip="Monitor.RefreshTooltip">
-                    <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.ArrowClockwise}" />
                 </Button>
-                <Button x:Name="PauseButton" Style="{StaticResource ToolbarButtonStyle}" Click="OnPauseClick"
+                <Button x:Name="PauseButton" Theme="{StaticResource ToolbarButtonStyle}" Click="OnPauseClick"
                         loc:Loc.ToolTip="Monitor.PauseTooltip">
-                    <FontIcon x:Name="PauseIcon" Glyph="&#xE769;" FontSize="13" />
+                    <fi:SymbolIcon x:Name="PauseIcon" FontSize="13" Symbol="{x:Static sym:Symbol.Pause}" />
                 </Button>
+
             </StackPanel>
         </Grid>
+        </Border>
 
-        <InfoBar x:Name="ErrorBar" Grid.Row="1" Margin="10,4" Severity="Warning" IsOpen="False"
+        <controls:InfoBar x:Name="ErrorBar" Grid.Row="1" Margin="10,4" Severity="Warning" IsOpen="False"
                  IsClosable="True" />
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="10" Padding="12">
-                <Border Style="{StaticResource CardBorderStyle}">
+            <Border Padding="12">
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                  ColumnSpacing="10" RowSpacing="10">
+
+                <!-- Row 0: CPU and memory side by side. -->
+                <Border Grid.Row="0" Grid.Column="0" Theme="{StaticResource CardBorderStyle}"
+                        VerticalAlignment="Stretch">
                     <StackPanel Spacing="4">
                         <Grid>
-                            <TextBlock loc:Loc.Key="Monitor.Cpu" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock loc:Loc.Key="Monitor.Cpu" Theme="{StaticResource SectionTitleStyle}" />
                             <TextBlock x:Name="CpuValueText" Text="—" HorizontalAlignment="Right"
                                        FontSize="20" FontWeight="SemiBold" />
                         </Grid>
                         <controls:Sparkline x:Name="CpuChart" Height="58" Color="#38BDF8" Maximum="100" />
                         <TextBlock x:Name="CpuLoadText" FontSize="11" loc:Loc.Key="Monitor.LoadEmpty"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardBorderStyle}">
+                <Border Grid.Row="0" Grid.Column="1" Theme="{StaticResource CardBorderStyle}"
+                        VerticalAlignment="Stretch">
                     <StackPanel Spacing="6">
                         <Grid>
-                            <TextBlock loc:Loc.Key="Monitor.Memory" Style="{StaticResource SectionTitleStyle}" />
+                            <TextBlock loc:Loc.Key="Monitor.Memory" Theme="{StaticResource SectionTitleStyle}" />
                             <TextBlock x:Name="MemValueText" Text="—" HorizontalAlignment="Right"
                                        FontSize="16" FontWeight="SemiBold" />
                         </Grid>
                         <ProgressBar x:Name="MemBar" Maximum="100" Height="6" />
-                        <Grid>
-                            <TextBlock x:Name="MemDetailText" FontSize="11"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock x:Name="SwapText" FontSize="11" HorizontalAlignment="Right"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </Grid>
+                        <TextBlock x:Name="MemDetailText" FontSize="11" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="SwapText" FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardBorderStyle}">
+                <!-- Row 1: network and system. -->
+                <Border Grid.Row="1" Grid.Column="0" Theme="{StaticResource CardBorderStyle}"
+                        VerticalAlignment="Stretch">
                     <StackPanel Spacing="6">
-                        <TextBlock loc:Loc.Key="Monitor.Network" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock loc:Loc.Key="Monitor.Network" Theme="{StaticResource SectionTitleStyle}" />
                         <Grid ColumnSpacing="14">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -83,51 +95,53 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock loc:Loc.Key="Monitor.Down" FontSize="10"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <TextBlock x:Name="NetInText" Text="—" FontSize="13" FontWeight="SemiBold" />
                                 <controls:Sparkline x:Name="NetInChart" Height="40" Color="#38BDF8" AutoScale="True" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <TextBlock loc:Loc.Key="Monitor.Up" FontSize="10"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <TextBlock x:Name="NetOutText" Text="—" FontSize="13" FontWeight="SemiBold" />
                                 <controls:Sparkline x:Name="NetOutChart" Height="40" Color="#34D399" AutoScale="True" />
                             </StackPanel>
                         </Grid>
-                        <TextBlock x:Name="NetTotalText" FontSize="10"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="NetTotalText" FontSize="10" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardBorderStyle}">
+                <Border Grid.Row="1" Grid.Column="1" Theme="{StaticResource CardBorderStyle}"
+                        VerticalAlignment="Stretch">
                     <StackPanel Spacing="6">
-                        <TextBlock loc:Loc.Key="Monitor.System" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock loc:Loc.Key="Monitor.System" Theme="{StaticResource SectionTitleStyle}" />
                         <TextBlock x:Name="SystemText" Text="—" FontSize="12" TextWrapping="Wrap" />
-                        <Grid>
-                            <TextBlock x:Name="UptimeText" FontSize="11"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            <TextBlock x:Name="RttText" FontSize="11" HorizontalAlignment="Right"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </Grid>
+                        <TextBlock x:Name="UptimeText" FontSize="11" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <TextBlock x:Name="RttText" FontSize="11" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardBorderStyle}">
+                <!-- Lists stay full width so paths, names and progress bars remain readable. -->
+                <Border Grid.Row="2" Grid.ColumnSpan="2" Theme="{StaticResource CardBorderStyle}">
                     <StackPanel Spacing="8">
-                        <TextBlock loc:Loc.Key="Monitor.Disks" Style="{StaticResource SectionTitleStyle}" />
+                        <TextBlock loc:Loc.Key="Monitor.Disks" Theme="{StaticResource SectionTitleStyle}" />
                         <ItemsControl x:Name="DiskList">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="models:DiskUsage">
+                                <DataTemplate>
                                     <StackPanel Spacing="2" Margin="0,2">
                                         <Grid>
-                                            <TextBlock Text="{x:Bind MountPoint}" FontSize="12" />
-                                            <TextBlock Text="{x:Bind PercentText}" FontSize="11"
+                                            <TextBlock Text="{Binding MountPoint}" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding PercentText}" FontSize="11"
                                                        HorizontalAlignment="Right"
-                                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                         </Grid>
-                                        <ProgressBar Value="{x:Bind UsedPercent}" Maximum="100" Height="5" />
-                                        <TextBlock Text="{x:Bind DetailText}" FontSize="10"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <ProgressBar Value="{Binding UsedPercent}" Maximum="100" Height="5" />
+                                        <TextBlock Text="{Binding DetailText}" FontSize="10"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -135,50 +149,56 @@
                     </StackPanel>
                 </Border>
 
-                <Border Style="{StaticResource CardBorderStyle}">
+                <Border Grid.Row="3" Grid.ColumnSpan="2" Theme="{StaticResource CardBorderStyle}">
                     <StackPanel Spacing="6">
-                        <TextBlock loc:Loc.Key="Monitor.Processes" Style="{StaticResource SectionTitleStyle}" />
-                        <Grid ColumnSpacing="8" Padding="2,0">
+                        <TextBlock loc:Loc.Key="Monitor.Processes" Theme="{StaticResource SectionTitleStyle}" />
+                        <Border Padding="2,0">
+                        <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="46" />
                                 <ColumnDefinition Width="46" />
                             </Grid.ColumnDefinitions>
                             <TextBlock loc:Loc.Key="Monitor.Process" FontSize="9"
-                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                             <TextBlock Grid.Column="1" loc:Loc.Key="Monitor.CpuShort" FontSize="9"
                                        HorizontalAlignment="Right"
-                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                             <TextBlock Grid.Column="2" loc:Loc.Key="Monitor.MemShort" FontSize="9"
                                        HorizontalAlignment="Right"
-                                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                         </Grid>
+                        </Border>
                         <ItemsControl x:Name="ProcessList">
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="models:ProcessInfo">
-                                    <Grid ColumnSpacing="8" Padding="2,1">
+                                <DataTemplate>
+                                    <Border Padding="2,1">
+                                    <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="46" />
                                             <ColumnDefinition Width="46" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{x:Bind Name}" FontSize="11" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1" Text="{x:Bind CpuText}" FontSize="11"
+                                        <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding CpuText}" FontSize="11"
                                                    HorizontalAlignment="Right" />
-                                        <TextBlock Grid.Column="2" Text="{x:Bind MemText}" FontSize="11"
+                                        <TextBlock Grid.Column="2" Text="{Binding MemText}" FontSize="11"
                                                    HorizontalAlignment="Right"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
                 </Border>
 
-                <TextBlock x:Name="UpdatedText" loc:Loc.Key="Monitor.Waiting" FontSize="10"
+                <TextBlock x:Name="UpdatedText" Grid.Row="4" Grid.ColumnSpan="2"
+                           loc:Loc.Key="Monitor.Waiting" FontSize="10"
                            HorizontalAlignment="Center"
-                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-            </StackPanel>
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+            </Grid>
+            </Border>
         </ScrollViewer>
     </Grid>
 </UserControl>

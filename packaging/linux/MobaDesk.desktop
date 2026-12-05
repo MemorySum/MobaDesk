@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MobaDesk
+GenericName=Remote Server Workspace
+Comment=SSH, SFTP, FTP, RDP and server monitoring client
+Exec=mobadesk
+Icon=mobadesk
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=ssh;sftp;ftp;rdp;terminal;

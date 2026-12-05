@@ -1,4 +1,6 @@
-using Microsoft.UI.Xaml;
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
 using MobaDesk.Models;
 using MobaDesk.Services;
 
@@ -12,31 +14,34 @@ public partial class App : Application
 
     public static MainWindow? Shell { get; private set; }
 
-    public App()
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+    }
+
+    public override void OnFrameworkInitializationCompleted()
     {
         Directory.CreateDirectory(AppPaths.WebViewDataDirectory);
         Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", AppPaths.WebViewDataDirectory);
 
-        InitializeComponent();
-
         Localization.SetLanguage(Settings.Language, notify: false);
         SshAuth.HostKeyVerifier = HostKeyVerifier.Verify;
 
-        UnhandledException += (_, e) =>
-        {
-            var details = e.Exception?.ToString() ?? e.Message;
-            Log.Error("Unhandled UI exception\n" + details);
-        };
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+            Log.Error("Unhandled UI exception\n" + e.Exception);
+
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             Log.Error("Unhandled exception", e.ExceptionObject as Exception);
 
         ProfileStore.Load();
         Log.Info("MobaDesk started.");
-    }
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
-    {
-        Shell = new MainWindow();
-        Shell.Activate();
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            Shell = new MainWindow();
+            desktop.MainWindow = Shell;
+        }
+
+        base.OnFrameworkInitializationCompleted();
     }
 }

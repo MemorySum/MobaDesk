@@ -1,19 +1,21 @@
-using System.Text;
-using System.Text.Json;
-using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.Web.WebView2.Core;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using MobaDesk.Controls;
+using MobaDesk.Dialogs;
 using MobaDesk.Models;
 using MobaDesk.Services;
 using MobaDesk.Services.FileSystems;
 using MobaDesk.Ui;
+using System.Text;
+using System.Text.Json;
 
 namespace MobaDesk.Views;
 
 /// <summary>
-/// Remote text editor tab. Syntax highlighting runs in CodeMirror inside a WebView2;
+/// Remote text editor tab. Syntax highlighting runs in CodeMirror inside the system web view;
 /// write permission is probed before enabling save.
 /// </summary>
 public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
@@ -37,8 +39,7 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
     private readonly RemoteEntry _entry;
     private readonly EditorLanguage _language;
     private readonly CancellationTokenSource _cts = new();
-    private readonly DispatcherQueue _dispatcher;
-    private readonly DispatcherQueueTimer _changeTimer;
+    private readonly DispatcherTimer _changeTimer;
     private readonly TaskCompletionSource _webReadySource = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private IRemoteFileSystem? _fileSystem;
@@ -65,7 +66,6 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
         _credentials = credentials;
         _entry = entry;
         _language = EditorLanguages.Detect(entry.Name);
-        _dispatcher = DispatcherQueue.GetForCurrentThread();
 
         Loc.Register(this);
         Localization.LanguageChanged += OnLanguageChanged;
@@ -76,22 +76,14 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
         LanguageText.Text = _language.Label;
         SetReadOnly(true);
 
-        _changeTimer = _dispatcher.CreateTimer();
-        _changeTimer.Interval = TimeSpan.FromMilliseconds(250);
-        _changeTimer.IsRepeating = false;
+        _changeTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(250),
+            IsEnabled = false
+        };
         _changeTimer.Tick += async (_, _) => await UpdateDirtyAsync();
 
-        var save = new KeyboardAccelerator
-        {
-            Key = Windows.System.VirtualKey.S,
-            Modifiers = Windows.System.VirtualKeyModifiers.Control
-        };
-        save.Invoked += async (_, args) =>
-        {
-            args.Handled = true;
-            await SaveAsync();
-        };
-        KeyboardAccelerators.Add(save);
+        KeyDown += OnEditorKeyDown;
     }
 
     public bool HasUnsavedChanges => _dirty;
@@ -111,6 +103,15 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
         }
     }
 
+    private async void OnEditorKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            e.Handled = true;
+            await SaveAsync();
+        }
+    }
+
     private async Task<bool> EnsureEditorAsync()
     {
         if (_webReady)
@@ -121,19 +122,9 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
         try
         {
             Directory.CreateDirectory(AppPaths.WebViewDataDirectory);
-            await EditorWeb.EnsureCoreWebView2Async();
-
-            var core = EditorWeb.CoreWebView2;
-            core.Settings.AreDevToolsEnabled = false;
-            core.Settings.AreDefaultContextMenusEnabled = false;
-            core.Settings.IsStatusBarEnabled = false;
-            core.Settings.IsZoomControlEnabled = false;
-            core.Settings.AreBrowserAcceleratorKeysEnabled = false;
-            core.WebMessageReceived += OnEditorMessage;
-
-            var assets = AppPaths.AssetsDirectory;
-            core.SetVirtualHostNameToFolderMapping("mobadesk.local", assets, CoreWebView2HostResourceAccessKind.Allow);
-            core.Navigate("https://mobadesk.local/editor/index.html");
+            EditorWeb.MessageReceived += OnEditorMessage;
+            await EditorWeb.PrepareAsync();
+            EditorWeb.NavigateAsset("editor/index.html");
 
             await _webReadySource.Task.WaitAsync(TimeSpan.FromSeconds(15));
             return true;
@@ -145,25 +136,15 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            Log.Error("Failed to initialize the code editor WebView2", ex);
+            Log.Error("Failed to initialize the code editor web view", ex);
             ShowError(Localization.T("Editor.LoadFailed"), ex.Message);
             return false;
         }
     }
 
-    private void OnEditorMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    private void OnEditorMessage(object? sender, string json)
     {
         if (_disposed)
-        {
-            return;
-        }
-
-        string? json;
-        try
-        {
-            json = e.TryGetWebMessageAsString();
-        }
-        catch
         {
             return;
         }
@@ -305,7 +286,7 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
             finally
             {
                 // Release the flag after the queued change notification has been handled.
-                _dispatcher.TryEnqueue(() => _suppressDirty = false);
+                Dispatcher.UIThread.Post(() => _suppressDirty = false);
             }
 
             _dirty = false;
@@ -330,8 +311,7 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
 
     private async Task SetEditorContentAsync(string text)
     {
-        var core = _webReady ? EditorWeb.CoreWebView2 : null;
-        if (core == null)
+        if (!_webReady)
         {
             return;
         }
@@ -343,7 +323,7 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
                 $"{JsonSerializer.Serialize(_language.Mode, MobaDeskJsonContext.Default.String)}, " +
                 $"{(_readOnly ? "true" : "false")}, " +
                 $"{JsonSerializer.Serialize(EditorFontFamily, MobaDeskJsonContext.Default.String)}, {EditorFontSize});";
-            await core.ExecuteScriptAsync(script);
+            await EditorWeb.ExecuteScriptAsync(script);
         }
         catch (Exception ex)
         {
@@ -353,16 +333,17 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
 
     private async Task<string?> GetEditorTextAsync()
     {
-        var core = _webReady ? EditorWeb.CoreWebView2 : null;
-        if (core == null)
+        if (!_webReady)
         {
             return null;
         }
 
         try
         {
-            var json = await core.ExecuteScriptAsync("window.editorHost.getValue()");
-            return JsonSerializer.Deserialize(json, MobaDeskJsonContext.Default.String);
+            var json = await EditorWeb.ExecuteScriptAsync("window.editorHost.getValue()");
+            return json is null
+                ? null
+                : JsonSerializer.Deserialize(json, MobaDeskJsonContext.Default.String);
         }
         catch (Exception ex)
         {
@@ -426,14 +407,14 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
     private void SetReadOnly(bool readOnly)
     {
         _readOnly = readOnly;
-        if (_webReady && EditorWeb.CoreWebView2 != null)
+        if (_webReady)
         {
-            _ = EditorWeb.CoreWebView2.ExecuteScriptAsync(
+            _ = EditorWeb.ExecuteScriptAsync(
                 $"window.editorHost.setReadOnly({(readOnly ? "true" : "false")});");
         }
 
-        ReadOnlyIcon.Visibility = readOnly ? Visibility.Visible : Visibility.Collapsed;
-        ReadOnlyText.Visibility = readOnly ? Visibility.Visible : Visibility.Collapsed;
+        ReadOnlyIcon.IsVisible = readOnly;
+        ReadOnlyText.IsVisible = readOnly;
         UpdateSaveButton();
     }
 
@@ -447,7 +428,7 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
         App.Shell?.UpdateTabHeader(this, _entry.Name + (_dirty ? " *" : ""));
     }
 
-    private async void OnSaveClick(object sender, RoutedEventArgs e) => await SaveAsync();
+    private async void OnSaveClick(object? sender, RoutedEventArgs e) => await SaveAsync();
 
     private async Task<bool> SaveAsync()
     {
@@ -517,7 +498,7 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
         }
     }
 
-    private async void OnReloadClick(object sender, RoutedEventArgs e) => await ReloadAsync();
+    private async void OnReloadClick(object? sender, RoutedEventArgs e) => await ReloadAsync();
 
     private async Task ReloadAsync()
     {
@@ -558,19 +539,21 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
             return true;
         }
 
-        var dialog = new ContentDialog
+        var dialog = new DialogWindow
         {
             Title = Localization.T("Editor.UnsavedTitle"),
-            Content = Localization.T("Editor.UnsavedMessage", _entry.Name),
+            DialogBody = new TextBlock
+            {
+                Text = Localization.T("Editor.UnsavedMessage", _entry.Name),
+                TextWrapping = TextWrapping.Wrap
+            },
             PrimaryButtonText = Localization.T("Common.Save"),
             SecondaryButtonText = Localization.T("Editor.Discard"),
             CloseButtonText = Localization.T("Common.Cancel"),
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot
+            DefaultButton = ContentDialogButton.Primary
         };
-        ThemeService.ApplyDialogTheme(dialog);
 
-        var result = await dialog.ShowAsync();
+        var result = await dialog.ShowAsync(App.Shell);
         if (result == ContentDialogResult.Primary)
         {
             await SaveAsync();
@@ -582,17 +565,20 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
 
     private async Task<bool> ConfirmDiscardAsync()
     {
-        var dialog = new ContentDialog
+        var dialog = new DialogWindow
         {
             Title = Localization.T("Editor.UnsavedTitle"),
-            Content = Localization.T("Editor.UnsavedMessage", _entry.Name),
+            DialogBody = new TextBlock
+            {
+                Text = Localization.T("Editor.UnsavedMessage", _entry.Name),
+                TextWrapping = TextWrapping.Wrap
+            },
             PrimaryButtonText = Localization.T("Editor.Discard"),
             CloseButtonText = Localization.T("Common.Cancel"),
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = XamlRoot
+            DefaultButton = ContentDialogButton.Secondary
         };
-        ThemeService.ApplyDialogTheme(dialog);
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+
+        return await dialog.ShowAsync(App.Shell) == ContentDialogResult.Primary;
     }
 
     private string NormalizeLineEndings(string text)
@@ -743,5 +729,6 @@ public sealed partial class RemoteEditorView : UserControl, IAsyncDisposable
         }
 
         _cts.Dispose();
+        EditorWeb.Close();
     }
 }

@@ -5,12 +5,12 @@
 .DESCRIPTION
     Modes:
       (default)  Self-contained, slim payload. No prerequisites on the target machine.
-      -Fx        Framework-dependent. Needs .NET 8 Desktop Runtime + Windows App Runtime 1.8
-                 installed on the target machine; output is much smaller.
+      -Fx        Framework-dependent. Needs the .NET 10 Desktop Runtime installed on the
+                 target machine; output is much smaller.
       -R2R       Adds ReadyToRun precompilation (faster startup, larger output).
       -Aot       Native AOT. Requires the MSVC linker (Visual Studio "Desktop development with
-                 C++" workload). Windows App SDK / WinUI does not officially support Native AOT
-                 yet, so treat this as experimental.
+                 C++" workload). Experimental: the native web view backends are not
+                 officially AOT-tested.
 
 .EXAMPLE
     .\publish.ps1                 # self-contained slim build in publish\win-x64
@@ -58,8 +58,8 @@ if ($Aot -and -not $Force) {
         Write-Host '     然后在安装器中勾选「使用 C++ 的桌面开发」'
         Write-Host '  2) 已安装 Visual Studio 时，追加该工作负载即可'
         Write-Host ''
-        Write-Host '另外请注意：Windows App SDK / WinUI 3 目前官方不支持 Native AOT，即使具备链接器，'
-        Write-Host '该模式仍属实验性质（可能出现 XAML 或 WinRT 运行时异常）。'
+        Write-Host '另外请注意：本应用通过 NativeWebView 托管系统 WebView2，原生 WebView 后端'
+        Write-Host '官方未针对 Native AOT 做过完整验证，该模式仍属实验性质（可能出现运行时异常）。'
         Write-Host ''
         Write-Host '要跳过此检查并尝试链接，请加上 -Force。' -ForegroundColor Yellow
         Write-Host ''
@@ -82,12 +82,15 @@ if (-not $Out) {
 $dotnetArgs = @(
     'publish', $project,
     '-c', $Configuration,
+    '-f', 'net10.0-windows10.0.19041.0',
     '-r', 'win-x64',
+    '-p:DebugType=None',
+    '-p:DebugSymbols=false',
     '-o', (Join-Path $PSScriptRoot $Out)
 )
 
 if ($Fx) {
-    $dotnetArgs += @('--self-contained', 'false', '-p:WindowsAppSDKSelfContained=false')
+    $dotnetArgs += @('--self-contained', 'false')
 }
 else {
     $dotnetArgs += @('--self-contained', 'true')
@@ -108,12 +111,9 @@ Write-Host ("published {0} -> {1:N1} MB in {2} files" -f $Out, ($stat.Sum / 1MB)
 
 if ($Aot) {
     Write-Host ''
-    Write-Host '注意：AOT 产物已经链接成功，但 Windows App SDK / WinUI 3 目前不支持 Native AOT。' -ForegroundColor Yellow
-    Write-Host '实测启动会崩溃（CsWinRT 把托管集合封送给 ItemsControl.set_ItemsSource 时需要运行时代码生成）：' -ForegroundColor Yellow
-    Write-Host '  System.ArgumentException: Arg_ArgumentException' -ForegroundColor DarkGray
-    Write-Host '    at ABI.Microsoft.UI.Xaml.Controls.IItemsControlMethods.set_ItemsSource(...)' -ForegroundColor DarkGray
-    Write-Host '    at MobaDesk.MainWindow..ctor()' -ForegroundColor DarkGray
-    Write-Host '仅在生产环境具备官方支持后再启用该模式；日常发布请使用默认模式。' -ForegroundColor Yellow
+    Write-Host '注意：AOT 产物已链接成功，但原生 WebView 后端未经官方 AOT 验证，' -ForegroundColor Yellow
+    Write-Host '请在目标机器上验证 SSH/RDP/文件浏览等 WebView 功能后再用于生产。' -ForegroundColor Yellow
+    Write-Host '日常发布请使用默认模式。' -ForegroundColor Yellow
     Write-Host ''
 }
 

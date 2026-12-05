@@ -1,48 +1,25 @@
-using Microsoft.UI;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
-using Windows.Foundation;
-using Windows.UI;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
 
 namespace MobaDesk.Controls;
 
 /// <summary>
 /// Lightweight real-time line chart (no charting dependency).
 /// </summary>
-public sealed partial class Sparkline : UserControl
+public sealed class Sparkline : Control
 {
-    private readonly Canvas _canvas = new();
-    private readonly Polyline _line = new();
-    private readonly Polygon _area = new();
     private readonly List<double> _values = new();
-    private readonly SolidColorBrush _stroke = new(Color.FromArgb(255, 56, 189, 248));
-    private readonly LinearGradientBrush _fill;
+    private Color _color = Color.FromArgb(255, 56, 189, 248);
     private double _maximum = 100;
     private double _minimum;
+    private double _strokeThickness = 1.8;
     private bool _autoScale;
 
     public Sparkline()
     {
-        _line.StrokeThickness = 1.8;
-        _line.StrokeLineJoin = PenLineJoin.Round;
-        _line.Stroke = _stroke;
-
-        _fill = new LinearGradientBrush
-        {
-            StartPoint = new Point(0, 0),
-            EndPoint = new Point(0, 1)
-        };
-        _fill.GradientStops.Add(new GradientStop { Color = Color.FromArgb(90, 56, 189, 248), Offset = 0 });
-        _fill.GradientStops.Add(new GradientStop { Color = Color.FromArgb(0, 56, 189, 248), Offset = 1 });
-        _area.Fill = _fill;
-
-        _canvas.Children.Add(_area);
-        _canvas.Children.Add(_line);
-        Content = _canvas;
         IsHitTestVisible = false;
-        SizeChanged += (_, _) => Redraw();
+        ClipToBounds = true;
     }
 
     public int Capacity { get; set; } = 90;
@@ -53,7 +30,7 @@ public sealed partial class Sparkline : UserControl
         set
         {
             _maximum = value <= 0 ? 1 : value;
-            Redraw();
+            InvalidateVisual();
         }
     }
 
@@ -63,7 +40,7 @@ public sealed partial class Sparkline : UserControl
         set
         {
             _minimum = value;
-            Redraw();
+            InvalidateVisual();
         }
     }
 
@@ -73,25 +50,28 @@ public sealed partial class Sparkline : UserControl
         set
         {
             _autoScale = value;
-            Redraw();
+            InvalidateVisual();
         }
     }
 
     public Color Color
     {
-        get => _stroke.Color;
+        get => _color;
         set
         {
-            _stroke.Color = value;
-            _fill.GradientStops[0].Color = Color.FromArgb(90, value.R, value.G, value.B);
-            _fill.GradientStops[1].Color = Color.FromArgb(0, value.R, value.G, value.B);
+            _color = value;
+            InvalidateVisual();
         }
     }
 
     public double StrokeThickness
     {
-        get => _line.StrokeThickness;
-        set => _line.StrokeThickness = value;
+        get => _strokeThickness;
+        set
+        {
+            _strokeThickness = value;
+            InvalidateVisual();
+        }
     }
 
     public void Push(double value)
@@ -107,28 +87,23 @@ public sealed partial class Sparkline : UserControl
             _values.RemoveRange(0, _values.Count - Capacity);
         }
 
-        Redraw();
+        InvalidateVisual();
     }
 
     public void Clear()
     {
         _values.Clear();
-        Redraw();
+        InvalidateVisual();
     }
 
-    private void Redraw()
-    {
-        var width = _canvas.ActualWidth;
-        var height = _canvas.ActualHeight;
-        if (width < 4 || height < 4)
-        {
-            return;
-        }
+    protected override Size MeasureOverride(Size availableSize) => availableSize;
 
-        if (_values.Count == 0)
+    public override void Render(DrawingContext dc)
+    {
+        var width = Bounds.Width;
+        var height = Bounds.Height;
+        if (width < 4 || height < 4 || _values.Count == 0)
         {
-            _line.Points.Clear();
-            _area.Points.Clear();
             return;
         }
 
@@ -141,25 +116,56 @@ public sealed partial class Sparkline : UserControl
         var range = Math.Max(0.0001, max - _minimum);
         var stepX = width / Math.Max(1, Capacity - 1);
         var startIndex = Capacity - _values.Count;
-        var points = new PointCollection();
+
+        var points = new List<Point>(_values.Count);
         for (var i = 0; i < _values.Count; i++)
         {
             var x = (startIndex + i) * stepX;
             var normalized = Math.Clamp((_values[i] - _minimum) / range, 0, 1);
-            var y = height - Math.Clamp(normalized, 0, 1) * (height - 2) - 1;
+            var y = height - normalized * (height - 2) - 1;
             points.Add(new Point(x, y));
         }
 
-        _line.Points = points;
-
-        var area = new PointCollection { new Point(points[0].X, height) };
-        foreach (var point in points)
+        if (_values.Count > 1)
         {
-            area.Add(point);
+            var area = new StreamGeometry();
+            using (var context = area.Open())
+            {
+                context.BeginFigure(new Point(points[0].X, height), true);
+                foreach (var point in points)
+                {
+                    context.LineTo(point);
+                }
+
+                context.EndFigure(true);
+            }
+
+            var fill = new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative)
+            };
+            fill.GradientStops.Add(new GradientStop(Color.FromArgb(90, _color.R, _color.G, _color.B), 0));
+            fill.GradientStops.Add(new GradientStop(Color.FromArgb(0, _color.R, _color.G, _color.B), 1));
+            dc.DrawGeometry(fill, null, area);
         }
 
-        area.Add(new Point(points[^1].X, height));
-        _area.Points = area;
-        _area.Visibility = _values.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        var line = new StreamGeometry();
+        using (var context = line.Open())
+        {
+            context.BeginFigure(points[0], false);
+            foreach (var point in points)
+            {
+                context.LineTo(point);
+            }
+
+            context.EndFigure(false);
+        }
+
+        var pen = new Pen(new SolidColorBrush(_color), _strokeThickness)
+        {
+            LineJoin = PenLineJoin.Round
+        };
+        dc.DrawGeometry(null, pen, line);
     }
 }

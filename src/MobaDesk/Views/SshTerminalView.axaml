@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="MobaDesk.Views.SshTerminalView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:fi="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
+    xmlns:sym="clr-namespace:FluentIcons.Common;assembly=FluentIcons.Common"
+    xmlns:loc="using:MobaDesk.Ui"
+    xmlns:controls="using:MobaDesk.Controls">
+
+    <Grid Background="#0B0F16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Padding="10,5" Background="{DynamicResource LayerFillColorDefaultBrush}">
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource WarningBrush}" />
+                <TextBlock x:Name="StatusLabel" loc:Loc.Key="Ssh.Connecting" FontSize="12"
+                           FontWeight="SemiBold" />
+                <TextBlock x:Name="EndpointLabel" FontSize="11" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+
+                <CheckBox x:Name="BroadcastCheck" IsChecked="True" MinWidth="0" MinHeight="26"
+                          Padding="0" Margin="0,0,4,0" FontSize="11"
+                          VerticalAlignment="Center" loc:Loc.ToolTip="Ssh.BroadcastMemberToolTip">
+                    <TextBlock loc:Loc.Key="Ssh.BroadcastMember" FontSize="11"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                </CheckBox>
+                <ToggleButton x:Name="SftpButton" loc:Loc.Key="Ssh.Sftp" Padding="9,3" MinWidth="0"
+                              Height="28" FontSize="11" loc:Loc.ToolTip="Ssh.SftpPanel"
+                              Click="OnSftpToggleClick" />
+                <ToggleButton x:Name="MonitorButton" loc:Loc.Key="Ssh.Monitor" Padding="9,3" MinWidth="0"
+                              Height="28" FontSize="11" loc:Loc.ToolTip="Ssh.MonitorPanel"
+                              Click="OnMonitorToggleClick" />
+                <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnClearClick"
+                        loc:Loc.ToolTip="Ssh.Clear">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.Eraser}" />
+                </Button>
+
+                <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnReconnectClick"
+                        loc:Loc.ToolTip="Common.Reconnect">
+                    <fi:SymbolIcon FontSize="13" Symbol="{x:Static sym:Symbol.ArrowClockwise}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Grid x:Name="TerminalArea" Background="#0B0F16"
+                  PointerPressed="OnTerminalAreaPointerPressed" Tapped="OnTerminalAreaTapped">
+                <Grid.ContextFlyout>
+                    <MenuFlyout Opening="OnTerminalMenuOpening">
+                        <MenuItem x:Name="CopyMenuItem" loc:Loc.Key="Terminal.Copy"
+                                  Click="OnCopyMenuItemClick">
+                            <MenuItem.Icon>
+                                <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Copy}" />
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="PasteMenuItem" loc:Loc.Key="Terminal.Paste"
+                                  Click="OnPasteMenuItemClick">
+                            <MenuItem.Icon>
+                                <fi:SymbolIcon Symbol="{x:Static sym:Symbol.ClipboardPaste}" />
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="FindMenuItem" loc:Loc.Key="Terminal.Find"
+                                  Click="OnFindMenuItemClick">
+                            <MenuItem.Icon>
+                                <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Search}" />
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="ClearMenuItem" loc:Loc.Key="Terminal.Clear"
+                                  Click="OnClearClick">
+                            <MenuItem.Icon>
+                                <fi:SymbolIcon Symbol="{x:Static sym:Symbol.Eraser}" />
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem x:Name="ReconnectMenuItem" loc:Loc.Key="Terminal.Reconnect"
+                                  Click="OnReconnectClick">
+                            <MenuItem.Icon>
+                                <fi:SymbolIcon Symbol="{x:Static sym:Symbol.ArrowClockwise}" />
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem x:Name="SelectTextMenuItem" loc:Loc.Key="Terminal.SelectText">
+                            <MenuItem x:Name="SelectAllMenuItem" loc:Loc.Key="Terminal.SelectAll"
+                                      Click="OnSelectAllClick" />
+                            <MenuItem x:Name="ClearSelectionMenuItem" loc:Loc.Key="Terminal.ClearSelection"
+                                      Click="OnClearSelectionClick" />
+                        </MenuItem>
+                        <MenuItem x:Name="LayoutMenuItem" loc:Loc.Key="Terminal.Layout">
+                            <MenuItem x:Name="SplitHorizontalMenuItem" loc:Loc.Key="Terminal.SplitHorizontal"
+                                      Click="OnSplitHorizontalClick" />
+                            <MenuItem x:Name="SplitVerticalMenuItem" loc:Loc.Key="Terminal.SplitVertical"
+                                      Click="OnSplitVerticalClick" />
+                        </MenuItem>
+                        <MenuItem x:Name="MoreMenuItem" loc:Loc.Key="Terminal.More">
+                            <MenuItem x:Name="SftpMenuItem" loc:Loc.Key="Terminal.OpenSftp"
+                                      Click="OnSftpToggleClick" />
+                            <MenuItem x:Name="MonitorMenuItem" loc:Loc.Key="Terminal.OpenMonitor"
+                                      Click="OnMonitorToggleClick" />
+                        </MenuItem>
+                    </MenuFlyout>
+                </Grid.ContextFlyout>
+
+                <controls:WebViewHost x:Name="TerminalWeb" DefaultBackgroundColor="#0B0F16" />
+
+                <Border x:Name="BusyOverlay" Background="#E60B0F16">
+
+
+                    <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Padding="24">
+                    <StackPanel Spacing="12">
+                        <ProgressBar x:Name="BusyRing" Width="34" Height="34" IsIndeterminate="True"
+                                     Foreground="{StaticResource BrandBlueBrush}" />
+                        <TextBlock x:Name="BusyTitle" loc:Loc.Key="Ssh.BusyTitle" FontSize="15"
+                                   FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   Foreground="#E8EEF7" />
+                        <TextBlock x:Name="BusyDetail" Text="" FontSize="12" TextWrapping="Wrap"
+                                   TextAlignment="Center" Foreground="#94A3B8" />
+                        <Button x:Name="RetryButton" loc:Loc.Key="Common.Reconnect"
+                                Theme="{StaticResource AccentButtonStyle}" IsVisible="False"
+                                Click="OnReconnectClick" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    </Border>
+                </Border>
+
+                <Border x:Name="FindBar" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,8,16,0" Padding="5" CornerRadius="6" IsVisible="False"
+                        Background="{DynamicResource LayerFillColorDefaultBrush}"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBox x:Name="FindBox" Width="190" Height="28" FontSize="12" CornerRadius="4"
+                                 loc:Loc.Placeholder="Terminal.FindPlaceholder"
+                                 TextChanged="OnFindTextChanged" KeyDown="OnFindBoxKeyDown" />
+                        <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnFindPreviousClick"
+                                loc:Loc.ToolTip="Terminal.FindPrevious">
+                            <fi:SymbolIcon FontSize="11" Symbol="{x:Static sym:Symbol.ArrowUp}" />
+                        </Button>
+                        <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnFindNextClick"
+                                loc:Loc.ToolTip="Terminal.FindNext">
+                            <fi:SymbolIcon FontSize="11" Symbol="{x:Static sym:Symbol.ArrowDown}" />
+                        </Button>
+                        <Button Theme="{StaticResource ToolbarButtonStyle}" Click="OnFindCloseClick"
+                                loc:Loc.ToolTip="Common.Close">
+                            <fi:SymbolIcon FontSize="11" Symbol="{x:Static sym:Symbol.Dismiss}" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <controls:VerticalResizeHandle x:Name="SidePanelSplitter" Grid.Column="1"
+                                           IsVisible="False" />
+
+            <Border x:Name="SidePanel" Grid.Column="2" Width="440" IsVisible="False"
+                    BorderThickness="1,0,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource LayerFillColorDefaultBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Padding="10,6">
+                    <Grid ColumnSpacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <ToggleButton x:Name="SftpToggle" loc:Loc.Key="Ssh.SftpPanel" Padding="10,3"
+                                          Height="28" FontSize="11" Click="OnSftpToggleClick" />
+                            <ToggleButton x:Name="MonitorToggle" loc:Loc.Key="Ssh.MonitorPanel" Padding="10,3"
+                                          Height="28" FontSize="11" Click="OnMonitorToggleClick" />
+                        </StackPanel>
+                        <Button Grid.Column="1" HorizontalAlignment="Right" Theme="{StaticResource ToolbarButtonStyle}"
+                                Click="OnCloseSidePanelClick" loc:Loc.ToolTip="Ssh.ClosePanel">
+                            <fi:SymbolIcon FontSize="12" Symbol="{x:Static sym:Symbol.Dismiss}" />
+                        </Button>
+
+                    </Grid>
+                    </Border>
+
+                    <ContentControl x:Name="SideContent" Grid.Row="1" HorizontalContentAlignment="Stretch"
+                                    VerticalContentAlignment="Stretch" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

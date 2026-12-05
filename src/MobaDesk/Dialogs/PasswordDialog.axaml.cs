@@ -1,12 +1,10 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using MobaDesk.Services;
 
 namespace MobaDesk.Dialogs;
 
-public sealed partial class PasswordDialog : ContentDialog
+public sealed partial class PasswordDialog : DialogWindow
 {
-    public string Password => PasswordInput.Password;
+    public string Password => PasswordInput.Text ?? string.Empty;
 
     public bool RememberPassword => RememberCheck.IsChecked == true;
 
@@ -20,12 +18,12 @@ public sealed partial class PasswordDialog : ContentDialog
         CloseButtonText = Localization.T("Common.Cancel");
         DefaultButton = ContentDialogButton.Primary;
         PasswordInput.PlaceholderText = passwordPlaceholder ?? Localization.T("Common.Password");
-        RememberCheck.Visibility = allowRemember ? Visibility.Visible : Visibility.Collapsed;
+        RememberCheck.IsVisible = allowRemember;
 
-        Opened += (_, _) => PasswordInput.Focus(FocusState.Programmatic);
+        Opened += (_, _) => PasswordInput.Focus();
         PrimaryButtonClick += (_, args) =>
         {
-            if (string.IsNullOrEmpty(PasswordInput.Password))
+            if (string.IsNullOrEmpty(PasswordInput.Text))
             {
                 args.Cancel = true;
             }

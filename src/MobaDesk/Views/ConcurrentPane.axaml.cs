@@ -1,5 +1,5 @@
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using MobaDesk.Models;
 using MobaDesk.Ui;
 
@@ -34,5 +34,5 @@ public sealed partial class ConcurrentPane : UserControl
         EndpointText.Text = Profile.Subtitle;
     }
 
-    private void OnCloseClick(object sender, RoutedEventArgs e) => CloseRequested?.Invoke(this);
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this);
 }
