@@ -22,7 +22,6 @@
 | `src/MobaDesk/MobaDesk.csproj:54` | `System.Security.Cryptography.ProtectedData` | DPAPI，仅 Windows 可用 |
 | `src/MobaDesk/MobaDesk.csproj:44` | `RuntimeIdentifier win-x64` | 只产出 Windows x64 |
 | `src/MobaDesk/app.manifest` | Windows 清单（DPI、longPath、supportedOS） | 非 Windows 构建需排除 |
-| `src/MobaDesk/Properties/PublishProfiles/ClickOnceProfile.pubxml` | ClickOnce | Windows 专属发布方式 |
 
 ## 2. 功能级阻断点
 
@@ -38,7 +37,7 @@
 | Mica/Acrylic | `Services/ThemeService.cs:201-205` | `dwmapi.dll` P/Invoke | Windows 保留；其他平台回退纯色/半透明 |
 | 选择修饰键 | `MainWindow.axaml.cs:1408` | `user32.dll GetKeyState` | Avalonia `KeyModifiers` / 指针事件参数 |
 | 图标 | 79 处 `FontFamily="Segoe MDL2 Assets"`（MainWindow 29、FileBrowser 18、SshTerminal 11、Settings 7 等） | Windows 系统字体 | 内置开源图标字体（如 Fluent System Icons）或 PathIcon 资源 |
-| 安装包 | `installer/`（Inno Setup）、`build-clickonce.ps1` | Windows 专属 | Linux: tar.gz / .deb；macOS: .app / .dmg |
+| 安装包 | `installer/`（Inno Setup） | Windows 专属 | Linux: tar.gz / .deb；macOS: .app / .dmg |
 
 ## 3. 已可跨平台的部分
 

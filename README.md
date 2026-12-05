@@ -53,12 +53,12 @@ Linux / macOS：
 
 ```bash
 # Linux：tar.gz + .deb（安装包依赖 libgtk-3-0 / libwebkit2gtk-4.1-0）
-bash packaging/linux/build-package.sh 1.1.3 linux-x64
-bash packaging/linux/build-package.sh 1.1.3 linux-arm64
+bash packaging/linux/build-package.sh 1.1.4 linux-x64
+bash packaging/linux/build-package.sh 1.1.4 linux-arm64
 
 # macOS：.app + .zip + .dmg（未签名，首次启动需右键 → 打开）
-bash packaging/macos/build-app.sh 1.1.3 osx-arm64
-bash packaging/macos/build-app.sh 1.1.3 osx-x64
+bash packaging/macos/build-app.sh 1.1.4 osx-arm64
+bash packaging/macos/build-app.sh 1.1.4 osx-x64
 ```
 
 - `-Aot` 需要 MSVC 链接器（VS「使用 C++ 的桌面开发」工作负载）。原生 WebView 后端未经官方 AOT 验证，发布后请在目标机器上验证 SSH / RDP / 文件浏览功能。
@@ -68,7 +68,6 @@ bash packaging/macos/build-app.sh 1.1.3 osx-x64
 | 平台 | 形态 | 命令 | 产物 |
 | --- | --- | --- | --- |
 | Windows | Inno Setup | `.\installer\build-installer.ps1` | `MobaDesk-Setup-<ver>.exe` + `version.json` |
-| Windows | ClickOnce | `.\build-clickonce.ps1` | `publish\clickonce\`（`setup.exe` 引导） |
 | Windows | 便携版 | `.\publish.ps1` 后压缩目录 | 解压即用，配合 `MOBADESK_DATA_DIR` 多实例 |
 | Linux | tar.gz / deb | `packaging/linux/build-package.sh` | `MobaDesk-<ver>-linux-<arch>.tar.gz` / `.deb` |
 | macOS | app / zip / dmg | `packaging/macos/build-app.sh` | `MobaDesk-<ver>-macos-<arch>.zip` / `.dmg` |
@@ -78,7 +77,7 @@ bash packaging/macos/build-app.sh 1.1.3 osx-x64
 - 应用自动检测 GitHub 最新 Release，读取 `version.json`（版本 / 下载地址 / SHA-256），
   比对 SemVer 版本（支持 `1.2.0-beta.1` 这类预发布）→ 下载 → SHA-256 校验 →
   `/VERYSILENT` 静默升级；`url` 可相对 `version.json` 所在目录。
-- 便携版与 ClickOnce 不执行应用内更新（ClickOnce 自行更新；便携版请下载新的 Portable ZIP）；
+- 便携版不执行应用内更新，请下载新的 Portable ZIP；
   Linux/macOS 使用对应平台的安装包。
 - 若 `version.json` 带 `signature` 字段，还会验证安装包的 Authenticode 签名与签名证书
   SHA-256 指纹，签名无效的安装包会被拒绝。
@@ -99,7 +98,7 @@ git push origin v1.0.1
 
 产物：
 
-- Windows：`MobaDesk-Setup-<ver>.exe`、`MobaDesk-Portable-<ver>-win-x64.zip`、`MobaDesk-ClickOnce-<ver>.zip`、`version.json`
+- Windows：`MobaDesk-Setup-<ver>.exe`、`MobaDesk-Portable-<ver>-win-x64.zip`、`version.json`
 - Linux：`MobaDesk-<ver>-linux-x64.tar.gz` / `.deb`
 - macOS：`MobaDesk-<ver>-macos-arm64|x64.zip` / `.dmg`
 

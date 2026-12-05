@@ -390,7 +390,6 @@
     "Update.InstallNow":  "Install now",
     "Update.Later":  "Later",
     "Update.WindowsOnly":  "Automatic updates are only available for the Windows installer. On Linux/macOS, update with the platform package.",
-    "Update.ClickOnceManaged":  "This ClickOnce installation updates through ClickOnce; in-app updates are disabled.",
     "Update.PortableManaged":  "This is a portable build; in-app updates are unavailable. Download the latest Portable ZIP from GitHub Releases.",
     "Update.SignatureInvalid":  "Installer signature verification failed: {0}"
 }

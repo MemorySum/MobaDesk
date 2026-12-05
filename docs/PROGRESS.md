@@ -975,9 +975,7 @@ CI 首次运行发现并修复的问题：
 
 - `publish.ps1`：删除 Windows App SDK 相关参数与 WinUI AOT 崩溃提示；`-Fx` 只需 .NET 8
   Desktop Runtime。实测 `-Fx` 输出 35.3 MB / 93 个文件。
-- `build-clickonce.ps1`：不再要求嵌入 Windows App SDK 清单；仍沿用「先 build 再 PublishOnly」
-  两段式，并校验不再有 `MobaDesk.pri`。
-- `ClickOnceProfile.pubxml`、GitHub Actions 与 Inno Setup 脚本移除 Windows App SDK 专属配置。
+- GitHub Actions 与 Inno Setup 脚本移除 Windows App SDK 专属配置。
 - 已知限制：应用通过 WinForms 承载 WebView2，WinForms 未经官方 Native AOT 验证，
   `-Aot` 仍标记为实验性。
 
@@ -990,7 +988,7 @@ CI 首次运行发现并修复的问题：
   `Terminal ready 152x44`，SSH 认证失败时错误路径与日志正常。
 - `tests/MobaDesk.ServiceProbe`：编译通过；RDP 文件生成 PASS；SSH/SFTP/监控需真实服务器凭据
   （本机无测试服务，未做端到端认证）。
-- `publish.ps1 -Fx` 成功；默认自包含发布与 ClickOnce / Inno Setup 由 CI 按原流程验证。
+- `publish.ps1 -Fx` 成功；默认自包含发布与 Inno Setup 由 CI 按原流程验证。
 
 ---
 
@@ -1059,9 +1057,9 @@ CI 首次运行发现并修复的问题：
 
 - `packaging/linux/build-package.sh`：产出 tar.gz 与 deb，声明 GTK3/WebKitGTK 依赖。
 - `packaging/macos/build-app.sh`：产出 `.app`、zip 与 dmg（未签名），自动生成 icns。
-- `.github/workflows/build-installer.yml` 改为矩阵：Windows（Inno Setup / Portable / ClickOnce）、
+- `.github/workflows/build-installer.yml` 改为矩阵：Windows（Inno Setup / Portable）、
   Linux x64、macOS arm64/x64；tag 构建统一创建 GitHub Release。
-- `publish.ps1`、`build-clickonce.ps1` 更新为 .NET 10 与 Windows TFM。
+- `publish.ps1` 更新为 .NET 10 与 Windows TFM。
 
 ### 27.4 验证
 
@@ -1180,8 +1178,6 @@ Windows：两套 TFM 均 0 警告 0 错误；真实应用验证 NativeWebView �
 
 - **平台限制**：非 Windows 平台不再执行应用内更新检查；设置页禁用检查按钮并提示
   「自动更新仅支持 Windows 安装版」。
-- **ClickOnce**：增加 ClickOnce 部署检测（`System.Deployment` + `\Apps\2.0\` 路径回退），
-  ClickOnce 版本跳过应用内更新，避免在 ClickOnce 安装之外再装一套 Inno Setup 版本。
 - **取消下载**：
   - 修复 `DialogWindow.CloseButtonClick` 从未触发的问题（关闭按钮、Esc 现在都会触发）；
   - 下载对话框增加 `Closed` 兜底取消与下载后的取消检查，用户取消后不会继续安装。
@@ -1189,7 +1185,7 @@ Windows：两套 TFM 均 0 警告 0 错误；真实应用验证 NativeWebView �
 - **清单校验**：检查阶段即验证 SHA-256 长度，缺少校验值时直接报错而不是等下载后失败。
 - **长更新说明**：启动更新提示改为可滚动的换行文本，避免长 Release Notes 撑破弹窗。
 - 实测 v1.1.0 线上清单：地址解析、54 MB 下载与 SHA-256 校验全部通过。
-- 版本号提升至 **1.1.1**，ClickOnce ApplicationVersion 同步为 1.1.1.0。
+- 版本号提升至 **1.1.1**。
 
 ---
 
@@ -1197,8 +1193,7 @@ Windows：两套 TFM 均 0 警告 0 错误；真实应用验证 NativeWebView �
 
 ### 33.1 安装类型识别
 
-- `UpdateService.GetInstallKind()` 区分 `Installed` / `Portable` / `ClickOnce` / `Unsupported`：
-  - ClickOnce：`System.Deployment` 或 `\Apps\2.0\` 路径；
+- `UpdateService.GetInstallKind()` 区分 `Installed` / `Portable` / `Unsupported`：
   - 已安装：读取 Inno Setup 卸载项（AppId `_is1`，HKCU/HKLM × 64/32 位视图）的
     `InstallLocation`，与 `AppContext.BaseDirectory` 比对；
   - 其余 Windows 运行方式视为便携版。
@@ -1243,3 +1238,15 @@ Windows：两套 TFM 均 0 警告 0 错误；真实应用验证 NativeWebView �
   `-SkipPublish` 被当作 Version、`-Version` 被当作 PublishDir。
 - 改为哈希表 splatting（`@{ SkipPublish=$true; Version=... }`），并顺带在本地验证了
   参数绑定方式；版本提升到 1.1.3 重新发布。
+
+---
+
+## 34. 2026-12-05 移除 ClickOnce 发布
+
+- 删除 `build-clickonce.ps1` 与 `ClickOnceProfile.pubxml`（含 VS 用户文件）。
+- GitHub Actions 删除 ClickOnce 构建/打包步骤，Windows 产物只保留 Inno Setup、Portable ZIP
+  与 `version.json`。
+- 更新逻辑移除 ClickOnce 安装类型与相关提示文案（`Update.ClickOnceManaged`、检测方法），
+  安装类型只剩 `Installed` / `Portable` / `Unsupported`。
+- README、跨平台审计文档同步删除 ClickOnce 入口与产物说明。
+- 版本号提升至 1.1.4；1.1.3 Release 中已有的 ClickOnce ZIP 资产属于历史产物，后续版本不再生成。

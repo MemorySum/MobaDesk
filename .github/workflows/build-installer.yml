@@ -116,24 +116,6 @@ jobs:
             if ($certPath -and (Test-Path $certPath)) { Remove-Item $certPath -Force }
           }
 
-      # ClickOnce needs Visual Studio MSBuild (GenerateBootstrapper), which windows-latest provides.
-      - name: Build ClickOnce package
-        shell: pwsh
-        run: |
-          & "$env:GITHUB_WORKSPACE\build-clickonce.ps1" -Configuration Release -Platform x64
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Package ClickOnce ZIP
-        shell: pwsh
-        run: |
-          $ver = '${{ needs.version.outputs.version }}'
-          $src = Join-Path $env:GITHUB_WORKSPACE 'publish\clickonce'
-          $out = Join-Path $env:GITHUB_WORKSPACE 'installer\output'
-          $zip = Join-Path $out "MobaDesk-ClickOnce-$ver.zip"
-          if (Test-Path $zip) { Remove-Item $zip }
-          Compress-Archive -Path (Join-Path $src '*') -DestinationPath $zip -CompressionLevel Optimal
-          Write-Host "ClickOnce ZIP: $zip ($([Math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)"
-
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -142,7 +124,6 @@ jobs:
             installer/output/MobaDesk-Setup-*.exe
             installer/output/version.json
             installer/output/MobaDesk-Portable-*.zip
-            installer/output/MobaDesk-ClickOnce-*.zip
           if-no-files-found: error
 
   linux:
@@ -225,7 +206,6 @@ jobs:
             dist/MobaDesk-Setup-*.exe
             dist/version.json
             dist/MobaDesk-Portable-*.zip
-            dist/MobaDesk-ClickOnce-*.zip
             dist/MobaDesk-*.tar.gz
             dist/MobaDesk-*.deb
             dist/MobaDesk-*.dmg
@@ -233,7 +213,7 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           body: |
-            MobaDesk ${{ needs.version.outputs.version }} — Windows (Inno Setup / Portable / ClickOnce),
+            MobaDesk ${{ needs.version.outputs.version }} — Windows (Inno Setup / Portable),
             Linux (tar.gz / deb) and macOS (arm64 / x64 ZIP + DMG).
 
             Linux packages require `libgtk-3-0` and `libwebkit2gtk-4.1-0` (or 4.0). macOS builds are

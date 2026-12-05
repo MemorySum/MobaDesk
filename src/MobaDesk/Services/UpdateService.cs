@@ -16,9 +16,6 @@ public enum UpdateInstallKind
     /// <summary>Running from an extracted folder; the Inno updater must not be used.</summary>
     Portable,
 
-    /// <summary>Managed by ClickOnce; it updates itself.</summary>
-    ClickOnce,
-
     /// <summary>Linux/macOS or an unknown host; use the platform package instead.</summary>
     Unsupported
 }
@@ -38,45 +35,12 @@ public static class UpdateService
     private const string LatestReleaseUrl =
         $"https://api.github.com/repos/{RepositoryOwner}/{RepositoryName}/releases/latest";
 
-    /// <summary>
-    /// ClickOnce deployments update themselves; running the Inno Setup updater on top would
-    /// create a second installation. Detect the ClickOnce cache or activation API.
-    /// </summary>
-    public static bool IsClickOnceDeployed()
-    {
-        try
-        {
-            var type = Type.GetType(
-                "System.Deployment.Application.ApplicationDeployment, System.Deployment",
-                throwOnError: false);
-            var property = type?.GetProperty(
-                "IsNetworkDeployed", BindingFlags.Public | BindingFlags.Static);
-            if (property?.GetValue(null) is bool networkDeployed && networkDeployed)
-            {
-                return true;
-            }
-        }
-        catch
-        {
-            // System.Deployment is not present in a normal install.
-        }
-
-        return AppContext.BaseDirectory.Contains(
-            Path.DirectorySeparatorChar + "Apps" + Path.DirectorySeparatorChar + "2.0" + Path.DirectorySeparatorChar,
-            StringComparison.OrdinalIgnoreCase);
-    }
-
     /// <summary>Determines whether this build may use the Inno Setup in-app updater.</summary>
     public static UpdateInstallKind GetInstallKind()
     {
         if (!OperatingSystem.IsWindows())
         {
             return UpdateInstallKind.Unsupported;
-        }
-
-        if (IsClickOnceDeployed())
-        {
-            return UpdateInstallKind.ClickOnce;
         }
 
         return IsInnoInstalled() ? UpdateInstallKind.Installed : UpdateInstallKind.Portable;

@@ -130,7 +130,6 @@ public sealed partial class SettingsDialog : DialogWindow
             UpdateStatusText.Text = Localization.T(kind switch
             {
                 UpdateInstallKind.Portable => "Update.PortableManaged",
-                UpdateInstallKind.ClickOnce => "Update.ClickOnceManaged",
                 _ => "Update.WindowsOnly"
             });
         }
