@@ -88,16 +88,20 @@ jobs:
           WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          $args = @('-SkipPublish', '-Version', '${{ needs.version.outputs.version }}')
+          # Hashtable splatting so -Version/-SkipPublish bind as named parameters.
+          $params = @{
+            SkipPublish = $true
+            Version     = '${{ needs.version.outputs.version }}'
+          }
           $certPath = $null
           try {
             if ($env:WINDOWS_CERT_PFX_BASE64) {
               $certPath = Join-Path $env:RUNNER_TEMP 'mobadesk-signing.pfx'
               [IO.File]::WriteAllBytes(
                 $certPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
-              $args += @('-CertificatePath', $certPath)
+              $params.CertificatePath = $certPath
               if ($env:WINDOWS_CERT_PASSWORD) {
-                $args += @('-CertificatePassword', $env:WINDOWS_CERT_PASSWORD)
+                $params.CertificatePassword = $env:WINDOWS_CERT_PASSWORD
               }
               Write-Host 'Signing the installer with the configured certificate.'
             }
@@ -105,7 +109,7 @@ jobs:
               Write-Host 'No signing certificate configured; publishing an unsigned installer.' -ForegroundColor Yellow
             }
 
-            & "$env:GITHUB_WORKSPACE\installer\build-installer.ps1" @args
+            & "$env:GITHUB_WORKSPACE\installer\build-installer.ps1" @params
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           finally {

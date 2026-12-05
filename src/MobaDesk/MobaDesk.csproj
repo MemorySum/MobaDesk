@@ -22,7 +22,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>1.1.2</Version>
+    <Version>1.1.3</Version>
     <Product>MobaDesk</Product>
     <Description>MobaDesk - unlimited SSH, SFTP, FTP, RDP and server monitoring client, built with Avalonia UI.</Description>
     <AssemblyTitle>MobaDesk</AssemblyTitle>

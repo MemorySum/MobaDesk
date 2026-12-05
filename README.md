@@ -53,12 +53,12 @@ Linux / macOS：
 
 ```bash
 # Linux：tar.gz + .deb（安装包依赖 libgtk-3-0 / libwebkit2gtk-4.1-0）
-bash packaging/linux/build-package.sh 1.1.2 linux-x64
-bash packaging/linux/build-package.sh 1.1.2 linux-arm64
+bash packaging/linux/build-package.sh 1.1.3 linux-x64
+bash packaging/linux/build-package.sh 1.1.3 linux-arm64
 
 # macOS：.app + .zip + .dmg（未签名，首次启动需右键 → 打开）
-bash packaging/macos/build-app.sh 1.1.2 osx-arm64
-bash packaging/macos/build-app.sh 1.1.2 osx-x64
+bash packaging/macos/build-app.sh 1.1.3 osx-arm64
+bash packaging/macos/build-app.sh 1.1.3 osx-x64
 ```
 
 - `-Aot` 需要 MSVC 链接器（VS「使用 C++ 的桌面开发」工作负载）。原生 WebView 后端未经官方 AOT 验证，发布后请在目标机器上验证 SSH / RDP / 文件浏览功能。

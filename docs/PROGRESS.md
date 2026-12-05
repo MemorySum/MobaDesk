@@ -1235,3 +1235,11 @@ Windows：两套 TFM 均 0 警告 0 错误；真实应用验证 NativeWebView �
   未签名文件返回 `TRUST_E_NOSIGNATURE` 并拒绝。
 - 端到端：本地清单指向已签名文件 + 正确 SHA-256/指纹时下载校验通过；错误指纹被拒绝，
   半成品文件已删除。
+
+### 33.6 1.1.2 构建失败修复
+
+- 1.1.2 的 Windows CI 在 Build installer 步骤失败：Workflow 中用数组 splatting 传递
+  `@('-SkipPublish','-Version',...)`，PowerShell 会把数组元素当作位置参数，导致
+  `-SkipPublish` 被当作 Version、`-Version` 被当作 PublishDir。
+- 改为哈希表 splatting（`@{ SkipPublish=$true; Version=... }`），并顺带在本地验证了
+  参数绑定方式；版本提升到 1.1.3 重新发布。
