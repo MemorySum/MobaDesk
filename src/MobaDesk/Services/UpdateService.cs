@@ -21,6 +21,34 @@ public static class UpdateService
     private const string LatestReleaseUrl =
         $"https://api.github.com/repos/{RepositoryOwner}/{RepositoryName}/releases/latest";
 
+    /// <summary>
+    /// ClickOnce deployments update themselves; running the Inno Setup updater on top would
+    /// create a second installation. Detect the ClickOnce cache or activation API.
+    /// </summary>
+    public static bool IsClickOnceDeployed()
+    {
+        try
+        {
+            var type = Type.GetType(
+                "System.Deployment.Application.ApplicationDeployment, System.Deployment",
+                throwOnError: false);
+            var property = type?.GetProperty(
+                "IsNetworkDeployed", BindingFlags.Public | BindingFlags.Static);
+            if (property?.GetValue(null) is bool networkDeployed && networkDeployed)
+            {
+                return true;
+            }
+        }
+        catch
+        {
+            // System.Deployment is not present in a normal install.
+        }
+
+        return AppContext.BaseDirectory.Contains(
+            Path.DirectorySeparatorChar + "Apps" + Path.DirectorySeparatorChar + "2.0" + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string CurrentVersion
     {
         get
@@ -86,6 +114,11 @@ public static class UpdateService
         if (string.IsNullOrWhiteSpace(installerUrl))
         {
             throw new InvalidOperationException("更新清单缺少安装包地址。");
+        }
+
+        if (NormalizeHash(manifest.Sha256).Length != 64)
+        {
+            throw new InvalidOperationException("更新清单缺少有效的 SHA256 校验值。");
         }
 
         var current = ParseVersion(CurrentVersion);
@@ -264,7 +297,12 @@ public static class UpdateService
             throw new FormatException($"无法识别的版本号：{value}");
         }
 
-        return version;
+        // Normalize missing components so "1.1" and "1.1.0" compare as equal.
+        return new Version(
+            version.Major,
+            version.Minor,
+            Math.Max(version.Build, 0),
+            Math.Max(version.Revision, 0));
     }
 
     private static string NormalizeHash(string hash) =>

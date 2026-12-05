@@ -388,5 +388,7 @@
     "Update.NewVersionTitle":  "A new version is available",
     "Update.NewVersionMessage":  "Version {0} has been released.\n\n{1}\n\nDownload and install it now? The installer upgrades in place and keeps sessions and settings.",
     "Update.InstallNow":  "Install now",
-    "Update.Later":  "Later"
+    "Update.Later":  "Later",
+    "Update.WindowsOnly":  "Automatic updates are only available for the Windows installer. On Linux/macOS, update with the platform package.",
+    "Update.ClickOnceManaged":  "This ClickOnce installation updates through ClickOnce; in-app updates are disabled."
 }

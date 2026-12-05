@@ -122,7 +122,7 @@ public class DialogWindow : Window
         _secondaryButton.Click += OnSecondaryClick;
 
         _closeButton = new Button { MinWidth = 84 };
-        _closeButton.Click += (_, _) => CloseWith(ContentDialogResult.None);
+        _closeButton.Click += OnCloseClick;
 
         _buttonRow = new StackPanel
         {
@@ -256,6 +256,12 @@ public class DialogWindow : Window
         Close();
     }
 
+    private void OnCloseClick(object? sender, RoutedEventArgs e)
+    {
+        CloseButtonClick?.Invoke(this, EventArgs.Empty);
+        CloseWith(ContentDialogResult.None);
+    }
+
     private void OnPrimaryClick(object? sender, RoutedEventArgs e)
     {
         var args = new ContentDialogButtonClickEventArgs();
@@ -284,6 +290,7 @@ public class DialogWindow : Window
     {
         if (e.Key == Key.Escape)
         {
+            CloseButtonClick?.Invoke(this, EventArgs.Empty);
             CloseWith(ContentDialogResult.None);
             e.Handled = true;
             return;

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -1815,7 +1816,9 @@ public sealed partial class MainWindow : Window
 
     private async Task CheckForUpdatesOnStartupAsync()
     {
-        if (!App.Settings.CheckUpdatesOnStartup)
+        // The published update feed installs the Windows setup.exe; there is no
+        // in-app installer for the Linux/macOS packages.
+        if (!OperatingSystem.IsWindows() || UpdateService.IsClickOnceDeployed() || !App.Settings.CheckUpdatesOnStartup)
         {
             return;
         }
@@ -1847,7 +1850,18 @@ public sealed partial class MainWindow : Window
             var prompt = new DialogWindow
             {
                 Title = Localization.T("Update.NewVersionTitle"),
-                DialogBody = Localization.T("Update.NewVersionMessage", update.Manifest.Version, update.Manifest.Notes),
+                DialogBody = new ScrollViewer
+                {
+                    MaxHeight = 420,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Content = new TextBlock
+                    {
+                        Text = Localization.T(
+                            "Update.NewVersionMessage", update.Manifest.Version, update.Manifest.Notes),
+                        TextWrapping = TextWrapping.Wrap,
+                        MaxWidth = 560
+                    }
+                },
                 PrimaryButtonText = Localization.T("Update.InstallNow"),
                 CloseButtonText = Localization.T("Update.Later"),
                 DefaultButton = ContentDialogButton.Primary
@@ -1867,7 +1881,7 @@ public sealed partial class MainWindow : Window
 
     private async Task DownloadAndInstallUpdateAsync(UpdateCheckResult update)
     {
-        if (!IsLoaded)
+        if (!IsLoaded || !OperatingSystem.IsWindows() || UpdateService.IsClickOnceDeployed())
         {
             return;
         }
@@ -1886,7 +1900,19 @@ public sealed partial class MainWindow : Window
             CloseButtonText = Localization.T("Common.Cancel"),
             DefaultButton = ContentDialogButton.Secondary
         };
+        string? installer = null;
+        string? error = null;
+        var closedByUpdate = false;
+
         dialog.CloseButtonClick += (_, _) => cancellation.Cancel();
+        // Any close that we did not initiate (Alt+F4, Escape, Cancel) aborts the update.
+        dialog.Closed += (_, _) =>
+        {
+            if (!closedByUpdate)
+            {
+                cancellation.Cancel();
+            }
+        };
 
         var showTask = dialog.ShowAsync();
         var reported = new Progress<double>(fraction =>
@@ -1895,8 +1921,6 @@ public sealed partial class MainWindow : Window
             status.Text = Localization.T("Update.Downloading", progress.Value);
         });
 
-        string? installer = null;
-        string? error = null;
         try
         {
             installer = await UpdateService.DownloadAsync(update, reported, cancellation.Token);
@@ -1908,6 +1932,11 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             error = ex.Message;
+        }
+
+        if (cancellation.IsCancellationRequested)
+        {
+            return;
         }
 
         if (installer == null)
@@ -1922,8 +1951,14 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        closedByUpdate = true;
         dialog.Close();
         await showTask;
+
+        if (cancellation.IsCancellationRequested)
+        {
+            return;
+        }
 
         if (!await ConfirmCloseEditorsAsync())
         {

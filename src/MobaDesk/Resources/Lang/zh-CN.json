@@ -388,5 +388,7 @@
     "Update.NewVersionTitle":  "发现新版本",
     "Update.NewVersionMessage":  "新版本 {0} 已发布。\n\n{1}\n\n是否现在下载并安装？安装程序会自动覆盖当前版本并保留会话与设置。",
     "Update.InstallNow":  "立即安装",
-    "Update.Later":  "稍后"
+    "Update.Later":  "稍后",
+    "Update.WindowsOnly":  "自动更新仅支持 Windows 安装版。Linux / macOS 请下载对应平台的安装包进行更新。",
+    "Update.ClickOnceManaged":  "当前为 ClickOnce 安装版本，由 ClickOnce 负责更新；应用内更新已停用。"
 }

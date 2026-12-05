@@ -82,7 +82,7 @@ $commonArgs = @(
 # Step 1: a normal build, so step 2 only has to publish.
 Write-Host ''
 Write-Host "Step 1/2: build ($Configuration|$Platform)..." -ForegroundColor Cyan
-& $msbuild @commonArgs '/t:Rebuild'
+& $msbuild @commonArgs '/t:Rebuild' '/restore'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $binRoot = Join-Path $repoRoot 'src\MobaDesk\bin'

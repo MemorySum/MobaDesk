@@ -40,6 +40,18 @@ public sealed partial class SettingsDialog : DialogWindow
 
         AboutVersionText.Text = $"v{UpdateService.CurrentVersion}";
         AutoUpdateCheck.IsChecked = current.CheckUpdatesOnStartup;
+        if (!OperatingSystem.IsWindows())
+        {
+            AutoUpdateCheck.IsEnabled = false;
+            CheckUpdateButton.IsEnabled = false;
+            UpdateStatusText.Text = Localization.T("Update.WindowsOnly");
+        }
+        else if (UpdateService.IsClickOnceDeployed())
+        {
+            AutoUpdateCheck.IsEnabled = false;
+            CheckUpdateButton.IsEnabled = false;
+            UpdateStatusText.Text = Localization.T("Update.ClickOnceManaged");
+        }
 
         ThemeCombo.SelectedIndex = current.Theme switch
         {
@@ -114,6 +126,14 @@ public sealed partial class SettingsDialog : DialogWindow
         Loc.ApplyTree(this);
 
         MaterialInfoBar.Message = Localization.T("Settings.MaterialFallback");
+        if (!OperatingSystem.IsWindows())
+        {
+            UpdateStatusText.Text = Localization.T("Update.WindowsOnly");
+        }
+        else if (UpdateService.IsClickOnceDeployed())
+        {
+            UpdateStatusText.Text = Localization.T("Update.ClickOnceManaged");
+        }
     }
 
     private void PreviewChanges()
@@ -161,6 +181,18 @@ public sealed partial class SettingsDialog : DialogWindow
 
     private async void OnCheckUpdateClick(object? sender, RoutedEventArgs e)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            UpdateStatusText.Text = Localization.T("Update.WindowsOnly");
+            return;
+        }
+
+        if (UpdateService.IsClickOnceDeployed())
+        {
+            UpdateStatusText.Text = Localization.T("Update.ClickOnceManaged");
+            return;
+        }
+
         _availableUpdate = null;
         InstallUpdateButton.IsVisible = false;
         CheckUpdateButton.IsEnabled = false;
