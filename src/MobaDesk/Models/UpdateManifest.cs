@@ -24,4 +24,8 @@ public sealed class UpdateManifest
 
     [JsonPropertyName("publishedAt")]
     public string PublishedAt { get; set; } = "";
+
+    /// <summary>Present when the installer is Authenticode-signed.</summary>
+    [JsonPropertyName("signature")]
+    public UpdateSignature? Signature { get; set; }
 }

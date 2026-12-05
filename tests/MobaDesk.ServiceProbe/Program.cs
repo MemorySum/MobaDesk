@@ -15,6 +15,29 @@ internal static class Program
             return await ProbeUpdateAsync(args[1], args.Contains("--download"));
         }
 
+        if (args.Length >= 3 && args[0] == "--compare")
+        {
+            var newer = UpdateService.IsNewerVersion(args[1], args[2]);
+            Console.WriteLine($"{args[1]} -> {args[2]}: {(newer ? "newer" : "not-newer")}");
+            return 0;
+        }
+
+        if (args.Length >= 1 && args[0] == "--kind")
+        {
+            Console.WriteLine($"install-kind={UpdateService.GetInstallKind()}");
+            return 0;
+        }
+
+        if (args.Length >= 2 && args[0] == "--verify-signature")
+        {
+            var signature = args.Length >= 3
+                ? new UpdateSignature { Sha256Thumbprint = args[2] }
+                : new UpdateSignature();
+            var ok = AuthenticodeVerifier.Verify(args[1], signature, out var error);
+            Console.WriteLine(ok ? "PASS: signature" : $"FAIL: signature ({error})");
+            return ok ? 0 : 1;
+        }
+
         var host = args.ElementAtOrDefault(0) ?? "127.0.0.1";
         var port = int.TryParse(args.ElementAtOrDefault(1), out var parsedPort) ? parsedPort : 2222;
         var user = args.ElementAtOrDefault(2) ?? "root";

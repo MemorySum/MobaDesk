@@ -84,9 +84,33 @@ jobs:
 
       - name: Build installer
         shell: pwsh
+        env:
+          WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          & "$env:GITHUB_WORKSPACE\installer\build-installer.ps1" -SkipPublish -Version '${{ needs.version.outputs.version }}'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $args = @('-SkipPublish', '-Version', '${{ needs.version.outputs.version }}')
+          $certPath = $null
+          try {
+            if ($env:WINDOWS_CERT_PFX_BASE64) {
+              $certPath = Join-Path $env:RUNNER_TEMP 'mobadesk-signing.pfx'
+              [IO.File]::WriteAllBytes(
+                $certPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+              $args += @('-CertificatePath', $certPath)
+              if ($env:WINDOWS_CERT_PASSWORD) {
+                $args += @('-CertificatePassword', $env:WINDOWS_CERT_PASSWORD)
+              }
+              Write-Host 'Signing the installer with the configured certificate.'
+            }
+            else {
+              Write-Host 'No signing certificate configured; publishing an unsigned installer.' -ForegroundColor Yellow
+            }
+
+            & "$env:GITHUB_WORKSPACE\installer\build-installer.ps1" @args
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          finally {
+            if ($certPath -and (Test-Path $certPath)) { Remove-Item $certPath -Force }
+          }
 
       # ClickOnce needs Visual Studio MSBuild (GenerateBootstrapper), which windows-latest provides.
       - name: Build ClickOnce package

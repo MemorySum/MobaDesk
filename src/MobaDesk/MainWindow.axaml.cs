@@ -1818,7 +1818,8 @@ public sealed partial class MainWindow : Window
     {
         // The published update feed installs the Windows setup.exe; there is no
         // in-app installer for the Linux/macOS packages.
-        if (!OperatingSystem.IsWindows() || UpdateService.IsClickOnceDeployed() || !App.Settings.CheckUpdatesOnStartup)
+        if (UpdateService.GetInstallKind() != UpdateInstallKind.Installed ||
+            !App.Settings.CheckUpdatesOnStartup)
         {
             return;
         }
@@ -1881,7 +1882,7 @@ public sealed partial class MainWindow : Window
 
     private async Task DownloadAndInstallUpdateAsync(UpdateCheckResult update)
     {
-        if (!IsLoaded || !OperatingSystem.IsWindows() || UpdateService.IsClickOnceDeployed())
+        if (!IsLoaded || UpdateService.GetInstallKind() != UpdateInstallKind.Installed)
         {
             return;
         }

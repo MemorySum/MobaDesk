@@ -390,5 +390,7 @@
     "Update.InstallNow":  "立即安装",
     "Update.Later":  "稍后",
     "Update.WindowsOnly":  "自动更新仅支持 Windows 安装版。Linux / macOS 请下载对应平台的安装包进行更新。",
-    "Update.ClickOnceManaged":  "当前为 ClickOnce 安装版本，由 ClickOnce 负责更新；应用内更新已停用。"
+    "Update.ClickOnceManaged":  "当前为 ClickOnce 安装版本，由 ClickOnce 负责更新；应用内更新已停用。",
+    "Update.PortableManaged":  "当前为便携版，不提供应用内更新；请前往 GitHub Releases 下载新的 Portable ZIP。",
+    "Update.SignatureInvalid":  "更新安装包数字签名校验失败：{0}"
 }

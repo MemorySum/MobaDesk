@@ -53,12 +53,12 @@ Linux / macOS：
 
 ```bash
 # Linux：tar.gz + .deb（安装包依赖 libgtk-3-0 / libwebkit2gtk-4.1-0）
-bash packaging/linux/build-package.sh 1.1.1 linux-x64
-bash packaging/linux/build-package.sh 1.1.1 linux-arm64
+bash packaging/linux/build-package.sh 1.1.2 linux-x64
+bash packaging/linux/build-package.sh 1.1.2 linux-arm64
 
 # macOS：.app + .zip + .dmg（未签名，首次启动需右键 → 打开）
-bash packaging/macos/build-app.sh 1.1.1 osx-arm64
-bash packaging/macos/build-app.sh 1.1.1 osx-x64
+bash packaging/macos/build-app.sh 1.1.2 osx-arm64
+bash packaging/macos/build-app.sh 1.1.2 osx-x64
 ```
 
 - `-Aot` 需要 MSVC 链接器（VS「使用 C++ 的桌面开发」工作负载）。原生 WebView 后端未经官方 AOT 验证，发布后请在目标机器上验证 SSH / RDP / 文件浏览功能。
@@ -73,7 +73,18 @@ bash packaging/macos/build-app.sh 1.1.1 osx-x64
 | Linux | tar.gz / deb | `packaging/linux/build-package.sh` | `MobaDesk-<ver>-linux-<arch>.tar.gz` / `.deb` |
 | macOS | app / zip / dmg | `packaging/macos/build-app.sh` | `MobaDesk-<ver>-macos-<arch>.zip` / `.dmg` |
 
-自动更新（仅 Inno Setup 安装包）：应用自动检测 GitHub 最新 Release，读取其中的 `version.json`（版本 / 下载地址 / SHA-256），比对版本 → 下载 → 校验 → `/VERYSILENT` 静默升级。`url` 可相对 `version.json` 所在目录。
+自动更新（仅 Windows Inno Setup 安装版）：
+
+- 应用自动检测 GitHub 最新 Release，读取 `version.json`（版本 / 下载地址 / SHA-256），
+  比对 SemVer 版本（支持 `1.2.0-beta.1` 这类预发布）→ 下载 → SHA-256 校验 →
+  `/VERYSILENT` 静默升级；`url` 可相对 `version.json` 所在目录。
+- 便携版与 ClickOnce 不执行应用内更新（ClickOnce 自行更新；便携版请下载新的 Portable ZIP）；
+  Linux/macOS 使用对应平台的安装包。
+- 若 `version.json` 带 `signature` 字段，还会验证安装包的 Authenticode 签名与签名证书
+  SHA-256 指纹，签名无效的安装包会被拒绝。
+- 代码签名由 CI 可选启用：配置仓库 secrets `WINDOWS_CERT_PFX_BASE64` 与
+  `WINDOWS_CERT_PASSWORD` 后，`installer/build-installer.ps1` 会用 `signtool` 签名并把
+  指纹写入 `version.json`。未配置时产物未签名，下载执行可能触发 SmartScreen 提示。
 
 ## GitHub Actions 自动发布
 

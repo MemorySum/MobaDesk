@@ -35,6 +35,9 @@ param(
     [string]$PublishDir,
     [string]$OutputDir,
     [string]$BaseUrl,
+    [string]$CertificatePath,
+    [string]$CertificatePassword,
+    [string]$TimestampUrl = 'http://timestamp.digicert.com',
     [switch]$SkipPublish
 )
 
@@ -142,6 +145,57 @@ $setupName = "MobaDesk-Setup-$Version.exe"
 $setupPath = Join-Path $OutputDir $setupName
 if (-not (Test-Path $setupPath)) { throw "Installer was not produced: $setupPath" }
 
+function Find-SignTool {
+    $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+    if (Test-Path $kits) {
+        $found = Get-ChildItem $kits -Directory -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'x64\signtool.exe' } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+        if ($found) { return $found }
+    }
+
+    $onPath = Get-Command signtool.exe -ErrorAction SilentlyContinue
+    if ($onPath) { return $onPath.Source }
+    return $null
+}
+
+$signature = $null
+if ($CertificatePath) {
+    if (-not (Test-Path $CertificatePath)) {
+        throw "Signing certificate not found: $CertificatePath"
+    }
+
+    $signTool = Find-SignTool
+    if (-not $signTool) {
+        throw 'signtool.exe was not found (install the Windows SDK / signing tools).'
+    }
+
+    Write-Host "Signing installer..." -ForegroundColor Cyan
+    $signArgs = @('sign', '/fd', 'SHA256', '/f', $CertificatePath)
+    if ($CertificatePassword) { $signArgs += @('/p', $CertificatePassword) }
+    if ($TimestampUrl) { $signArgs += @('/tr', $TimestampUrl, '/td', 'SHA256') }
+    $signArgs += $setupPath
+    & $signTool @signArgs
+    if ($LASTEXITCODE -ne 0) { throw "signtool failed with exit code $LASTEXITCODE" }
+
+    $sig = Get-AuthenticodeSignature -FilePath $setupPath
+    if ($sig.Status -ne 'Valid') {
+        throw "Installer signature is not valid: $($sig.Status) $($sig.StatusMessage)"
+    }
+
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $thumbprint = -join ($sha.ComputeHash($sig.SignerCertificate.RawData) |
+        ForEach-Object { $_.ToString('X2') })
+    $signature = [ordered]@{
+        sha256Thumbprint = $thumbprint
+        subject          = $sig.SignerCertificate.Subject
+    }
+    Write-Host "Signed by: $($sig.SignerCertificate.Subject)" -ForegroundColor Green
+    Write-Host "Signer SHA-256: $thumbprint" -ForegroundColor DarkGray
+}
+
 $hash = (Get-FileHash -Algorithm SHA256 -Path $setupPath).Hash
 $size = (Get-Item $setupPath).Length
 $url = $setupName
@@ -154,6 +208,9 @@ $manifest = [ordered]@{
     size        = $size
     notes       = ''
     publishedAt = (Get-Date).ToUniversalTime().ToString('o')
+}
+if ($signature) {
+    $manifest.signature = $signature
 }
 $manifestPath = Join-Path $OutputDir 'version.json'
 $manifest | ConvertTo-Json | Set-Content -Path $manifestPath -Encoding UTF8

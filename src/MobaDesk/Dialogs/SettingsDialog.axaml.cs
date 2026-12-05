@@ -21,6 +21,7 @@ public sealed partial class SettingsDialog : DialogWindow
     public UpdateCheckResult? PendingUpdate { get; private set; }
 
     private UpdateCheckResult? _availableUpdate;
+    private bool _updatesAvailable;
 
     public SettingsDialog(AppSettings current, int initialCategory = 0)
     {
@@ -40,18 +41,7 @@ public sealed partial class SettingsDialog : DialogWindow
 
         AboutVersionText.Text = $"v{UpdateService.CurrentVersion}";
         AutoUpdateCheck.IsChecked = current.CheckUpdatesOnStartup;
-        if (!OperatingSystem.IsWindows())
-        {
-            AutoUpdateCheck.IsEnabled = false;
-            CheckUpdateButton.IsEnabled = false;
-            UpdateStatusText.Text = Localization.T("Update.WindowsOnly");
-        }
-        else if (UpdateService.IsClickOnceDeployed())
-        {
-            AutoUpdateCheck.IsEnabled = false;
-            CheckUpdateButton.IsEnabled = false;
-            UpdateStatusText.Text = Localization.T("Update.ClickOnceManaged");
-        }
+        ConfigureUpdateAvailability();
 
         ThemeCombo.SelectedIndex = current.Theme switch
         {
@@ -126,13 +116,23 @@ public sealed partial class SettingsDialog : DialogWindow
         Loc.ApplyTree(this);
 
         MaterialInfoBar.Message = Localization.T("Settings.MaterialFallback");
-        if (!OperatingSystem.IsWindows())
+        ConfigureUpdateAvailability();
+    }
+
+    private void ConfigureUpdateAvailability()
+    {
+        var kind = UpdateService.GetInstallKind();
+        _updatesAvailable = kind == UpdateInstallKind.Installed;
+        AutoUpdateCheck.IsEnabled = _updatesAvailable;
+        CheckUpdateButton.IsEnabled = _updatesAvailable;
+        if (!_updatesAvailable)
         {
-            UpdateStatusText.Text = Localization.T("Update.WindowsOnly");
-        }
-        else if (UpdateService.IsClickOnceDeployed())
-        {
-            UpdateStatusText.Text = Localization.T("Update.ClickOnceManaged");
+            UpdateStatusText.Text = Localization.T(kind switch
+            {
+                UpdateInstallKind.Portable => "Update.PortableManaged",
+                UpdateInstallKind.ClickOnce => "Update.ClickOnceManaged",
+                _ => "Update.WindowsOnly"
+            });
         }
     }
 
@@ -181,15 +181,9 @@ public sealed partial class SettingsDialog : DialogWindow
 
     private async void OnCheckUpdateClick(object? sender, RoutedEventArgs e)
     {
-        if (!OperatingSystem.IsWindows())
+        if (!_updatesAvailable)
         {
-            UpdateStatusText.Text = Localization.T("Update.WindowsOnly");
-            return;
-        }
-
-        if (UpdateService.IsClickOnceDeployed())
-        {
-            UpdateStatusText.Text = Localization.T("Update.ClickOnceManaged");
+            ConfigureUpdateAvailability();
             return;
         }
 

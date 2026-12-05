@@ -23,6 +23,7 @@
     <Compile Include="..\..\src\MobaDesk\Services\JsonStore.cs" Link="Shared\JsonStore.cs" />
     <Compile Include="..\..\src\MobaDesk\Models\MobaDeskJsonContext.cs" Link="Shared\MobaDeskJsonContext.cs" />
     <Compile Include="..\..\src\MobaDesk\Models\UpdateManifest.cs" Link="Shared\UpdateManifest.cs" />
+    <Compile Include="..\..\src\MobaDesk\Models\UpdateSignature.cs" Link="Shared\UpdateSignature.cs" />
     <Compile Include="..\..\src\MobaDesk\Models\GitHubRelease.cs" Link="Shared\GitHubRelease.cs" />
     <Compile Include="..\..\src\MobaDesk\Models\RemoteEntry.cs" Link="Shared\RemoteEntry.cs" />
     <Compile Include="..\..\src\MobaDesk\Models\ServerMetrics.cs" Link="Shared\ServerMetrics.cs" />
@@ -37,5 +38,7 @@
     <Compile Include="..\..\src\MobaDesk\Services\FileSystems\FtpRemoteFileSystem.cs" Link="Shared\FtpRemoteFileSystem.cs" />
     <Compile Include="..\..\src\MobaDesk\Services\RdpLauncher.cs" Link="Shared\RdpLauncher.cs" />
     <Compile Include="..\..\src\MobaDesk\Services\UpdateService.cs" Link="Shared\UpdateService.cs" />
+    <Compile Include="..\..\src\MobaDesk\Services\SemanticVersion.cs" Link="Shared\SemanticVersion.cs" />
+    <Compile Include="..\..\src\MobaDesk\Services\AuthenticodeVerifier.cs" Link="Shared\AuthenticodeVerifier.cs" />
   </ItemGroup>
 </Project>

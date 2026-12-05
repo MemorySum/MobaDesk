@@ -1190,3 +1190,48 @@ Windows：两套 TFM 均 0 警告 0 错误；真实应用验证 NativeWebView �
 - **长更新说明**：启动更新提示改为可滚动的换行文本，避免长 Release Notes 撑破弹窗。
 - 实测 v1.1.0 线上清单：地址解析、54 MB 下载与 SHA-256 校验全部通过。
 - 版本号提升至 **1.1.1**，ClickOnce ApplicationVersion 同步为 1.1.1.0。
+
+---
+
+## 33. 2026-12-05 完善：更新限制修复（1.1.2）
+
+### 33.1 安装类型识别
+
+- `UpdateService.GetInstallKind()` 区分 `Installed` / `Portable` / `ClickOnce` / `Unsupported`：
+  - ClickOnce：`System.Deployment` 或 `\Apps\2.0\` 路径；
+  - 已安装：读取 Inno Setup 卸载项（AppId `_is1`，HKCU/HKLM × 64/32 位视图）的
+    `InstallLocation`，与 `AppContext.BaseDirectory` 比对；
+  - 其余 Windows 运行方式视为便携版。
+- 仅 `Installed` 允许应用内更新；便携版设置页提示下载新的 Portable ZIP，启动时不再
+  错误地安装 Inno Setup 版本。
+
+### 33.2 预发布版本比较
+
+- 新增 `SemanticVersion`：支持 2–4 段数字版本与 `-beta.2` 预发布标识，正确实现
+  「正式版 > 同号预发布版」「数字标识 < 字母标识」等 SemVer 规则。
+
+### 33.3 Authenticode 校验与签名
+
+- `version.json` 新增可选 `signature { sha256Thumbprint, subject }`。
+- 下载完成后：
+  - 始终校验 SHA-256；
+  - 若清单带签名信息，调用 `WinVerifyTrust` 验证签名链，并比对签名证书 SHA-256；
+  - 支持在 `AuthenticodeVerifier` 中写死发布者指纹作为独立信任锚（当前为空）。
+- CI：新增可选 secrets `WINDOWS_CERT_PFX_BASE64` / `WINDOWS_CERT_PASSWORD`；
+  `installer/build-installer.ps1` 新增 `-CertificatePath` / `-CertificatePassword` /
+  `-TimestampUrl`，签名安装包并把证书指纹写入清单。
+- 未配置证书时保持未签名、仅 SHA-256 校验的行为。
+
+### 33.4 临时文件清理
+
+- 下载失败或取消时立即删除半成品安装包；下载前清理更新目录中超过 1 小时的旧安装包。
+
+### 33.5 验证
+
+- SemVer 用例：`1.1` == `1.1.0`；`1.1.0-beta` < `1.1.0`；`beta.2` < `beta.10`；
+  `1.1.9` < `1.2.0-alpha`。
+- 安装类型：在当前未安装的运行目录返回 `Portable`。
+- Authenticode：用已签名的 `dotnet.exe` 验证通过（正确指纹 PASS，错误指纹拒绝）；
+  未签名文件返回 `TRUST_E_NOSIGNATURE` 并拒绝。
+- 端到端：本地清单指向已签名文件 + 正确 SHA-256/指纹时下载校验通过；错误指纹被拒绝，
+  半成品文件已删除。

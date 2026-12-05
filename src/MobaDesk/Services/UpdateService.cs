@@ -1,10 +1,27 @@
 using MobaDesk.Models;
+using Microsoft.Win32;
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace MobaDesk.Services;
+
+public enum UpdateInstallKind
+{
+    /// <summary>Installed by the Inno Setup package; in-app updates are supported.</summary>
+    Installed,
+
+    /// <summary>Running from an extracted folder; the Inno updater must not be used.</summary>
+    Portable,
+
+    /// <summary>Managed by ClickOnce; it updates itself.</summary>
+    ClickOnce,
+
+    /// <summary>Linux/macOS or an unknown host; use the platform package instead.</summary>
+    Unsupported
+}
 
 public sealed record UpdateCheckResult(UpdateManifest Manifest, string InstallerUrl, bool IsNewer);
 
@@ -48,6 +65,72 @@ public static class UpdateService
             Path.DirectorySeparatorChar + "Apps" + Path.DirectorySeparatorChar + "2.0" + Path.DirectorySeparatorChar,
             StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Determines whether this build may use the Inno Setup in-app updater.</summary>
+    public static UpdateInstallKind GetInstallKind()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return UpdateInstallKind.Unsupported;
+        }
+
+        if (IsClickOnceDeployed())
+        {
+            return UpdateInstallKind.ClickOnce;
+        }
+
+        return IsInnoInstalled() ? UpdateInstallKind.Installed : UpdateInstallKind.Portable;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static bool IsInnoInstalled()
+    {
+        const string uninstallKey =
+            @"{9C6E4D26-6F4B-4F2A-9E31-5D4F1B7A2C10}_is1";
+
+        try
+        {
+            var current = NormalizeDirectory(AppContext.BaseDirectory);
+            foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
+            {
+                foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+                {
+                    try
+                    {
+                        using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+                        using var key = baseKey.OpenSubKey(
+                            $@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{uninstallKey}");
+                        if (key?.GetValue("InstallLocation") is not string location ||
+                            string.IsNullOrWhiteSpace(location))
+                        {
+                            continue;
+                        }
+
+                        if (string.Equals(
+                                NormalizeDirectory(location),
+                                current,
+                                StringComparison.OrdinalIgnoreCase))
+                        {
+                            return true;
+                        }
+                    }
+                    catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+                    {
+                        // Registry views can be restricted; try the next one.
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Failed to read the installer registry entry: {ex.Message}");
+        }
+
+        return false;
+    }
+
+    private static string NormalizeDirectory(string path) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
     public static string CurrentVersion
     {
@@ -121,10 +204,13 @@ public static class UpdateService
             throw new InvalidOperationException("更新清单缺少有效的 SHA256 校验值。");
         }
 
-        var current = ParseVersion(CurrentVersion);
-        var latest = ParseVersion(manifest.Version);
-        return new UpdateCheckResult(manifest, installerUrl, latest > current);
+        return new UpdateCheckResult(
+            manifest, installerUrl, IsNewerVersion(CurrentVersion, manifest.Version));
     }
+
+    /// <summary>SemVer comparison used by the updater (public for the service probe).</summary>
+    public static bool IsNewerVersion(string currentVersion, string latestVersion) =>
+        SemanticVersion.Parse(latestVersion).CompareTo(SemanticVersion.Parse(currentVersion)) > 0;
 
     /// <summary>Downloads the installer and verifies its SHA-256. Returns the local path.</summary>
     public static async Task<string> DownloadAsync(UpdateCheckResult update, IProgress<double>? progress,
@@ -152,31 +238,42 @@ public static class UpdateService
             File.Delete(target);
         }
 
-        using var sha = SHA256.Create();
-        if (TryWebUri(update.InstallerUrl, out var webUri))
-        {
-            using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd($"{UserAgentName}/{CurrentVersion}");
-            using var response = await client
-                .GetAsync(webUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                .ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
+        CleanupOldDownloads(directory, target);
 
-            var total = response.Content.Headers.ContentLength ?? update.Manifest.Size;
-            await using var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await CopyAndHashAsync(input, output, total, sha, progress, cancellationToken).ConfigureAwait(false);
-        }
-        else
+        using var sha = SHA256.Create();
+        try
         {
-            var source = new Uri(update.InstallerUrl, UriKind.Absolute).LocalPath;
-            var length = new FileInfo(source).Length;
-            await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
-                128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await CopyAndHashAsync(input, output, length, sha, progress, cancellationToken).ConfigureAwait(false);
+            if (TryWebUri(update.InstallerUrl, out var webUri))
+            {
+                using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+                client.DefaultRequestHeaders.UserAgent.ParseAdd($"{UserAgentName}/{CurrentVersion}");
+                using var response = await client
+                    .GetAsync(webUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                    .ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+
+                var total = response.Content.Headers.ContentLength ?? update.Manifest.Size;
+                await using var input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+                await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                    128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await CopyAndHashAsync(input, output, total, sha, progress, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var source = new Uri(update.InstallerUrl, UriKind.Absolute).LocalPath;
+                var length = new FileInfo(source).Length;
+                await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                    128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await CopyAndHashAsync(input, output, length, sha, progress, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            // Never leave a partial installer behind when the download is cancelled or fails.
+            TryDelete(target);
+            throw;
         }
 
         var actualHash = Convert.ToHexString(sha.Hash ?? Array.Empty<byte>());
@@ -186,7 +283,38 @@ public static class UpdateService
             throw new InvalidOperationException("更新安装包校验失败（SHA256 不匹配），已删除下载文件。");
         }
 
+        if (!AuthenticodeVerifier.Verify(target, update.Manifest.Signature, out var signatureError))
+        {
+            TryDelete(target);
+            throw new InvalidOperationException(
+                Localization.T("Update.SignatureInvalid", signatureError ?? string.Empty));
+        }
+
         return target;
+    }
+
+    private static void CleanupOldDownloads(string directory, string keep)
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(directory, "*.exe"))
+            {
+                if (string.Equals(file, keep, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // Keep very recent files in case another instance is still downloading.
+                if (File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddHours(-1))
+                {
+                    TryDelete(file);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Failed to clean old update downloads: {ex.Message}");
+        }
     }
 
     /// <summary>Starts the downloaded installer in silent upgrade mode and returns immediately.</summary>
@@ -283,27 +411,6 @@ public static class UpdateService
         Uri.TryCreate(value, UriKind.Absolute, out uri!) &&
         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
-    private static Version ParseVersion(string value)
-    {
-        var text = value.Trim().TrimStart('v', 'V');
-        var cut = text.IndexOfAny(new[] { '-', '+' });
-        if (cut >= 0)
-        {
-            text = text[..cut];
-        }
-
-        if (!Version.TryParse(text, out var version))
-        {
-            throw new FormatException($"无法识别的版本号：{value}");
-        }
-
-        // Normalize missing components so "1.1" and "1.1.0" compare as equal.
-        return new Version(
-            version.Major,
-            version.Minor,
-            Math.Max(version.Build, 0),
-            Math.Max(version.Revision, 0));
-    }
 
     private static string NormalizeHash(string hash) =>
         (hash ?? "").Replace(" ", "").Replace("-", "").Trim().ToUpperInvariant();
